@@ -1,0 +1,34 @@
+[Unit]
+Description=Google sign-in for the AgentHub public entry point
+After=network-online.target openclaw-gateway-agenthub.service
+Wants=network-online.target openclaw-gateway-agenthub.service
+ConditionPathExists=%h/.config/agenthub-google/client-secret
+ConditionPathExists=%h/.config/agenthub-google/client.env
+
+[Service]
+Type=simple
+UMask=0077
+NoNewPrivileges=yes
+EnvironmentFile=-%h/.openclaw-agenthub/agenthub-proxy.env
+EnvironmentFile=%h/.config/agenthub-google/client.env
+ExecStart=%h/.local/opt/agenthub/oauth2-proxy-7.15.6 \
+    --provider=oidc --provider-display-name=Google \
+    --oidc-issuer-url=https://accounts.google.com "--scope=openid email" \
+    --code-challenge-method=S256 --insecure-oidc-skip-nonce=false \
+    --skip-claims-from-profile-url=true --insecure-oidc-allow-unverified-email=false \
+    --client-secret-file=%h/.config/agenthub-google/client-secret \
+    --authenticated-emails-file=%h/.config/agenthub-google/emails \
+    --cookie-secret-file=%h/.config/agenthub-google/cookie-secret \
+    --cookie-name=__Host-agenthub --cookie-secure=true --cookie-httponly=true \
+    --cookie-samesite=lax --cookie-csrf-samesite=lax --cookie-expire=1h \
+    --session-cookie-minimal=true --pass-basic-auth=false --pass-user-headers=true \
+    --pass-access-token=false --pass-authorization-header=false --skip-auth-strip-headers=true \
+    --proxy-websockets=true --pass-host-header=true --reverse-proxy=true \
+    --trusted-proxy-ip=127.0.0.1/32 --real-client-ip-header=X-Forwarded-For \
+    --http-address=127.0.0.1:47443 --upstream=http://127.0.0.1:47357 \
+    --request-logging=false --auth-logging=false --show-debug-on-error=false
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target

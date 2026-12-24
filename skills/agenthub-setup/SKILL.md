@@ -1,0 +1,26 @@
+---
+name: agenthub-setup
+description: 在 Linux x86_64 主机搭建、迁移或排查 AgentHub。用于单机 OpenClaw 网关与 Codex 订阅、浏览器审批、独立个人知识库，以及按需配置 Tailscale Serve、Funnel、Google 或 Authelia 登录。
+---
+
+# AgentHub 搭建
+
+先定位平台仓库。安装脚本创建的用户级 Skill 是软链接，对本文件取真实路径后向上两级即可找到仓库根。检查根目录包含 `install.sh`、`templates/subscription.batch.json` 和 `checks/web_gateway.py`。如果只安装了 Skill，优先找用户已有的 `agent-hub` 仓库。需要下载时，在用户选择的空闲目录执行 `git clone https://github.com/littlebearsama/agent-hub.git`，不要覆盖原目录。以下路径都相对仓库根。
+
+## 本机搭建
+
+1. 先执行 `bash install.sh --check`。如果已有服务，确认正在使用的 profile、回环端口和认证模式。已通过检查的现有实例不需要再次初始化。遇到缺失依赖、残留配置或端口冲突，依据 `docs/install-linux.md` 和 `docs/web-service.md` 定位失败步骤，保留用户配置。
+2. 对新主机，在普通用户的 systemd 会话下执行 `bash install.sh`。如果当前 Skill 是独立副本，改用 `bash install.sh --local-only`，保留原副本。先检查实际安装脚本和拟修改范围。登录由主机所有者在自己的终端或浏览器完成。不要将登录链接、令牌、二维码、密钥或原始会话贴到聊天里。
+3. 用 `python3 checks/web_gateway.py` 验证已启用的服务、回环监听、网页与 RPC。首次配对指引用户在自己的终端运行 `~/.local/bin/openclaw --profile agenthub dashboard`。所有 OpenClaw 操作使用 `--profile agenthub`。只有需要验证模型时才按 `docs/subscription.md` 发起真实请求并说明会使用订阅额度。
+4. 需要审批验收时，保持授权网页在线并执行 `python3 checks/web_gateway.py --request deny`。比对唯一标记，等待本人操作。区分 `user / deny` 与 `no-route / deny`。不替用户批准真实操作。报告能证实的结果，区分浏览器审批与独立物理节点执行。
+
+## 需要远程访问时
+
+按用户指定范围选择，不默认打开公网或授予管理员权限。
+
+- 私网按 `docs/decisions/0005-tailscale-serve.md` 检查独立节点、证书、网络授权和回环网关。
+- 公网先确认发布范围，按 `docs/decisions/0006-tailscale-funnel.md` 和 `0007-google-sso.md` 配置所有者自己的 Funnel 和 Google Web 客户端。仅在明确指定时开启单邮箱会话管理员。不要在新设备的永久权限列表中加入管理员权限。
+- 双登录按 `docs/decisions/0008-login-portal.md` 切换到 Caddy。只允许一个服务占用公网 443。运行 `python3 checks/google_sso.py --portal`，仅在已授权该邮箱的会话管理员权限时追加 `--session-admin`。分别验证登录回跳、聊天和身份。遇到设备令牌提示先重新从对应入口登录并检查网关原因，保留配对和认证检查。
+- 任何迁移都遵循 `docs/decisions/0002-dual-repository.md`。个人知识只在独立工作区维护，按 `docs/workspace.md` 加载经批准的内容。不要上传父目录或复制另一位所有者的主目录。
+
+交付时给出可用入口、已验证项目、仍需本人完成的授权和对应回滚文档。

@@ -1,0 +1,17 @@
+[Unit]
+Description=Publish only the AgentHub Google sign-in proxy through Tailscale Funnel
+After=agenthub-tailscaled.service agenthub-google.service
+Requires=agenthub-tailscaled.service agenthub-google.service
+PartOf=agenthub-google.service
+
+[Service]
+Type=simple
+UMask=0077
+NoNewPrivileges=yes
+ExecStartPre=/usr/bin/curl -qfsS --noproxy * --retry 12 --retry-connrefused --retry-delay 2 --max-time 3 -o /dev/null http://127.0.0.1:47443/ready
+ExecStart=%h/.local/bin/agenthub-ts funnel --yes --bg=false --https=443 http://127.0.0.1:47443
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

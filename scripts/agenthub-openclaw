@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+root=$(dirname "$(readlink -f "$0")")
+export PATH="$root/bin:$PATH"
+exec "$root/bin/node" "$root/lib/node_modules/openclaw/openclaw.mjs" "$@"

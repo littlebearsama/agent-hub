@@ -1,0 +1,4 @@
+[
+  {"path":"gateway.tailscale.mode","value":"serve"},
+  {"path":"gateway.auth.allowTailscale","value":false}
+]

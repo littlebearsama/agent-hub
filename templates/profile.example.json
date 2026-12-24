@@ -1,0 +1,9 @@
+{
+  "format": 1,
+  "baseline": {"openclaw": "2026.12.19", "codex": "0.180.0"},
+  "authentication": "owner-chatgpt",
+  "apiFallback": false,
+  "approval": {"reviewer": "human", "onTimeout": "deny"},
+  "roles": {"implementer": "build", "reviewer": "read-only"},
+  "nodes": {"build": "paired-builder", "read-only": "isolated-review"}
+}

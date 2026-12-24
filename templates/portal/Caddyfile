@@ -1,0 +1,112 @@
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static 127.0.0.1/32
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
+	}
+}
+
+(proxy_headers) {
+	header_up X-Forwarded-Proto https
+	header_up X-Forwarded-For {client_ip}
+}
+
+http://:47444 {
+	bind 127.0.0.1
+	@foreign not host {$HUB_HOST}
+	@home {
+		path / /login /login/
+		method GET HEAD
+		not header Upgrade websocket
+	}
+	@local expression `{cookie.__Host-ah-route} == "local"`
+	@google expression `{cookie.__Host-agenthub} != ""`
+	@browser header Accept *text/html*
+	@blocked path /authelia/api/authz/* /authelia/api/verify /authelia/api/verify/*
+	route {
+		respond @foreign 421
+		header {
+			Referrer-Policy "no-referrer"
+			X-Content-Type-Options nosniff
+			X-Frame-Options DENY
+		}
+		request_header -Remote-*
+		request_header -X-Forwarded-Host
+		request_header -X-Forwarded-Uri
+		request_header -X-Forwarded-Method
+		request_header -X-Original-URL
+		request_header -X-Forwarded-Email
+		request_header -X-Forwarded-User
+		request_header -X-Forwarded-Groups
+		request_header -X-OpenClaw-Scopes
+		request_header -X-Real-IP
+		request_header -Forwarded
+		request_header -Authorization
+		handle @home {
+			header Cache-Control "no-store"
+			header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+			root * {$HUB_WEB}
+			rewrite * /index.html
+			file_server
+		}
+		handle /login/google {
+			header Cache-Control "no-store"
+			header Set-Cookie "__Host-ah-route=google; Path=/; HttpOnly; Secure; SameSite=Lax"
+			redir * /oauth2/start?rd=%2Fchat%2Fmain 303
+		}
+		handle /login/local {
+			header Cache-Control "no-store"
+			header Set-Cookie "__Host-ah-route=local; Path=/; HttpOnly; Secure; SameSite=Lax"
+			# Let forward_auth attach the original chat URL as rd when login is needed.
+			redir * /chat/main 303
+		}
+		handle /oauth2/* {
+			reverse_proxy 127.0.0.1:47443 {
+				import proxy_headers
+			}
+		}
+		respond @blocked 404
+		# Reopen old OTP bookmarks through the protected page, preserving real login flows.
+		@bareOTP {
+			method GET HEAD
+			path /authelia/2fa/one-time-password /authelia/2fa/one-time-password/
+			expression `{http.request.uri.query} == ""`
+		}
+		redir @bareOTP /login/local 303
+		redir /authelia /authelia/ 308
+		handle /authelia/* {
+			reverse_proxy 127.0.0.1:47445 {
+				import proxy_headers
+			}
+		}
+		handle @local {
+			route {
+				forward_auth 127.0.0.1:47445 {
+					uri /api/authz/forward-auth
+					copy_headers Remote-User
+					import proxy_headers
+				}
+				@verified header Remote-User agenthub
+				reverse_proxy @verified 127.0.0.1:47357 {
+					import proxy_headers
+					header_up -Cookie
+					header_up -Remote-*
+					header_up X-Forwarded-Email "agenthub-local"
+					header_up X-OpenClaw-Scopes "operator.read,operator.write,operator.approvals,operator.questions"
+				}
+				respond 403
+			}
+		}
+		handle @google {
+			reverse_proxy 127.0.0.1:47443 {
+				import proxy_headers
+			}
+		}
+		handle {
+			redir @browser /login 303
+			respond 401
+		}
+	}
+}

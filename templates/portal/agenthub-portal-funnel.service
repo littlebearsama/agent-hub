@@ -1,0 +1,17 @@
+[Unit]
+Description=AgentHub dual-login HTTPS entry
+After=agenthub-tailscaled.service agenthub-caddy.service
+Requires=agenthub-tailscaled.service agenthub-caddy.service
+PartOf=agenthub-caddy.service
+
+[Service]
+UMask=0077
+NoNewPrivileges=yes
+EnvironmentFile=%h/.config/agenthub-portal/portal.env
+ExecStartPre=/usr/bin/curl -qfsS --noproxy * --retry 10 --retry-connrefused --retry-delay 1 --max-time 3 -H "Host: ${HUB_HOST}" -o /dev/null http://127.0.0.1:47444/
+ExecStart=%h/.local/bin/agenthub-ts funnel --yes --bg=false --https=443 http://127.0.0.1:47444
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

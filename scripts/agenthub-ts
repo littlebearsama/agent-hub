@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+exec "$HOME/.local/opt/agenthub/tailscale-1.106.6/tailscale" \
+    --socket="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/agenthub-tailscale/tailscaled.sock" "$@"

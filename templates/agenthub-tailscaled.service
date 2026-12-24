@@ -1,0 +1,16 @@
+[Unit]
+Description=AgentHub private Tailscale node (userspace)
+After=network-online.target
+
+[Service]
+Type=simple
+UMask=0077
+RuntimeDirectory=agenthub-tailscale
+RuntimeDirectoryMode=0700
+NoNewPrivileges=yes
+ExecStart=%h/.local/opt/agenthub/tailscale-1.106.6/tailscaled --tun=userspace-networking --statedir=%h/.local/state/agenthub-tailscale --socket=%t/agenthub-tailscale/tailscaled.sock --no-logs-no-support
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

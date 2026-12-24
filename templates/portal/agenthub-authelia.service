@@ -1,0 +1,13 @@
+[Unit]
+Description=AgentHub Authelia local account
+
+[Service]
+UMask=0077
+NoNewPrivileges=yes
+WorkingDirectory=%h/.config/agenthub-portal
+ExecStart=%h/.local/opt/agenthub/authelia-4.39.28 --config configuration.yml
+Restart=on-failure
+RestartSec=8
+
+[Install]
+WantedBy=default.target

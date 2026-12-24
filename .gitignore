@@ -1,0 +1,26 @@
+.env
+.env.*
+*.local.*
+local/
+private/
+state/
+runtime/
+backups/
+logs/
+.codex/
+.openclaw/
+*.db*
+*.sqlite*
+*.log
+*.pem
+*.key
+auth.json
+node_modules/
+__pycache__/
+
+# 避免意外嵌套个人工作区或主机运行数据
+/agent-hub-workspace/
+.openclaw-*/
+*.env
+auth-profiles.json
+credentials.json

@@ -1,0 +1,15 @@
+[
+  {"path":"gateway.mode","value":"local"},
+  {"path":"gateway.bind","value":"loopback"},
+  {"path":"gateway.auth.mode","value":"token"},
+  {"path":"discovery.mdns.mode","value":"off"},
+  {"path":"tools.exec.mode","value":"ask"},
+  {"path":"plugins.entries.codex.enabled","value":true},
+  {"path":"plugins.entries.codex.config.appServer","value":{
+    "homeScope":"user","transport":"stdio","sandbox":"read-only",
+    "approvalPolicy":"on-request","approvalsReviewer":"user"
+  }},
+  {"path":"agents.defaults.skipBootstrap","value":true},
+  {"path":"agents.defaults.model","value":{"primary":"openai/gpt-6-astra","fallbacks":[]}},
+  {"path":"agents.defaults.models","value":{"openai/gpt-6-astra":{"agentRuntime":{"id":"codex"}}}}
+]

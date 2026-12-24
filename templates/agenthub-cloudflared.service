@@ -1,0 +1,20 @@
+[Unit]
+Description=Cloudflare Access tunnel for AgentHub
+After=network-online.target openclaw-gateway-agenthub.service
+Wants=network-online.target openclaw-gateway-agenthub.service
+ConditionPathExists=%h/.config/agenthub-cloudflare/tunnel.json
+ConditionPathExists=%h/.config/agenthub-cloudflare/config.yml
+
+[Service]
+Type=simple
+UMask=0077
+NoNewPrivileges=yes
+UnsetEnvironment=TUNNEL_TOKEN TUNNEL_TOKEN_FILE TUNNEL_CRED_CONTENTS TUNNEL_CRED_FILE TUNNEL_URL
+ExecStartPre=/usr/bin/python3 %h/.local/opt/agenthub/cloudflare.py check
+ExecStartPre=%h/.local/bin/cloudflared tunnel --config %h/.config/agenthub-cloudflare/config.yml ingress validate
+ExecStart=%h/.local/bin/cloudflared tunnel --config %h/.config/agenthub-cloudflare/config.yml --no-autoupdate --metrics 127.0.0.1:0 run
+Restart=on-failure
+RestartSec=15s
+
+[Install]
+WantedBy=default.target

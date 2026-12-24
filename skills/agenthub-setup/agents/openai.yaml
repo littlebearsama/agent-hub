@@ -1,0 +1,4 @@
+interface:
+  display_name: "AgentHub 搭建助手"
+  short_description: "在 Linux 主机安装并验证 AgentHub，按需配置远程登录与审批"
+  default_prompt: "请用 $agenthub-setup 在本机搭建 AgentHub，先检查环境并保留已有配置。"

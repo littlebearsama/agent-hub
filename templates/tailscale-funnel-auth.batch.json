@@ -1,0 +1,9 @@
+[
+  {"path":"secrets.providers.agenthub","value":{"source":"file","mode":"singleValue","path":"~/.config/agenthub-funnel/password"}},
+  {"path":"gateway.auth","value":{
+    "mode":"password",
+    "password":{"source":"file","provider":"agenthub","id":"value"},
+    "allowTailscale":false,
+    "rateLimit":{"maxAttempts":5,"windowMs":60000,"lockoutMs":300000,"exemptLoopback":false}
+  }}
+]

@@ -1,0 +1,16 @@
+[Unit]
+Description=AgentHub login homepage and authentication router
+After=agenthub-google.service agenthub-authelia.service
+Wants=agenthub-google.service agenthub-authelia.service
+
+[Service]
+UMask=0077
+NoNewPrivileges=yes
+EnvironmentFile=%h/.config/agenthub-portal/portal.env
+WorkingDirectory=%h/.config/agenthub-portal
+ExecStart=%h/.local/opt/agenthub/caddy-2.11.9 run --config Caddyfile --adapter caddyfile
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

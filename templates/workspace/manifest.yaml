@@ -1,0 +1,12 @@
+schema_version: 1
+platform:
+  name: agent-hub
+  workspace_schema: 1
+directories:
+  profile: profile
+  agents: agents
+  skills: skills
+  knowledge: knowledge
+  workflows: workflows
+  policies: policies
+  memory: memory
