@@ -15,6 +15,12 @@
 
 http://:47444 {
 	bind 127.0.0.1
+	@shortcut {
+		host 127.0.0.1
+		path /
+		method GET HEAD
+		not header Upgrade websocket
+	}
 	@foreign not host {$HUB_HOST}
 	@home {
 		path / /login /login/
@@ -26,6 +32,8 @@ http://:47444 {
 	@browser header Accept *text/html*
 	@blocked path /authelia/api/authz/* /authelia/api/verify /authelia/api/verify/*
 	route {
+		# Keep authentication and WebSockets on the configured HTTPS origin.
+		redir @shortcut https://{$HUB_HOST}/chat/main 303
 		respond @foreign 421
 		header {
 			Referrer-Policy "no-referrer"
@@ -68,14 +76,15 @@ http://:47444 {
 			}
 		}
 		respond @blocked 404
-		# Reopen old OTP bookmarks through the protected page, preserving real login flows.
-		@bareOTP {
+		# Authelia can navigate to the OTP view entirely in the browser.
+		# Give the first page a return target before its SPA starts.
+		@missingReturn {
 			method GET HEAD
-			path /authelia/2fa/one-time-password /authelia/2fa/one-time-password/
-			expression `{http.request.uri.query} == ""`
+			path /authelia /authelia/ /authelia/2fa/one-time-password /authelia/2fa/one-time-password/
+			expression `{http.request.uri.query.rd} == ""`
 		}
-		redir @bareOTP /login/local 303
-		redir /authelia /authelia/ 308
+		redir @missingReturn /login/local 303
+		redir /authelia /authelia/?{query} 303
 		handle /authelia/* {
 			reverse_proxy 127.0.0.1:47445 {
 				import proxy_headers

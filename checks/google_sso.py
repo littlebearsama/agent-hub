@@ -29,6 +29,14 @@ def check_portal(host):
     require((folder / 'Caddyfile').read_bytes() == (source / 'Caddyfile').read_bytes()
             and (folder / 'www/index.html').read_bytes() == (source / 'index.html').read_bytes(),
             'Installed Caddy configuration or homepage differs from template')
+    conn = http.client.HTTPConnection('127.0.0.1', 47444, timeout=5)
+    try:
+        conn.request('GET', '/')
+        resp = conn.getresponse()
+        require(resp.status == 303 and resp.getheader('Location') == f'https://{host}/chat/main',
+                'Local shortcut must redirect to the protected HTTPS chat')
+    finally:
+        conn.close()
 
 
 def check_local_return(host, port=443):
@@ -45,6 +53,7 @@ def check_local_return(host, port=443):
                 and dest.path == '/authelia/'
                 and parse_qs(dest.query).get('rd') == [origin + '/chat/main'],
                 'Expected Authelia to return to the protected chat page after login')
+        return dest.query
     finally:
         conn.close()
 
@@ -98,9 +107,11 @@ def main():
     routes_to_check = ['/', '/oauth2/auth', '/oauth2/start?rd=%2F']
     if args.portal:
         check_portal(host)
-        check_local_return(host)
+        return_query = check_local_return(host)
         units.extend(['agenthub-caddy', 'agenthub-authelia', 'agenthub-portal-funnel'])
-        routes_to_check += ['/login/local', '/login/google', '/authelia/', '/authelia/2fa/one-time-password', '/chat/main']
+        bookmarks = ('/authelia', '/authelia/', '/authelia/2fa/one-time-password')
+        routes_to_check += ['/login/local', '/login/google', *bookmarks,
+                            '/authelia?' + return_query, '/authelia/?' + return_query, '/chat/main']
     else:
         units.append('agenthub-google-funnel')
     for unit in units:
@@ -115,6 +126,8 @@ def main():
                 require(resp.status == 200 and b'href="/login/local"' in body
                         and b'href="/login/google"' in body and b'data-openclaw-control-ui' not in body,
                         'Expected both sign-in options')
+                require(b'href="http://127.0.0.1:47444/"' in body and b':47357' not in body,
+                        'Expected the local portal shortcut, not the direct gateway')
             elif path in ('/login/local', '/login/google'):
                 local = path.endswith('/local')
                 dest = '/chat/main' if local else '/oauth2/start?rd=%2Fchat%2Fmain'
@@ -122,10 +135,13 @@ def main():
                 require(resp.status == 303 and resp.getheader('Location') == dest
                         and cookie.startswith('__Host-ah-route=' + path.split('/')[-1] + ';')
                         and 'Secure' in cookie and 'HttpOnly' in cookie, 'Invalid login route')
-            elif path == '/authelia/2fa/one-time-password':
+            elif args.portal and path in bookmarks:
                 require(resp.status == 303 and resp.getheader('Location') == '/login/local',
-                        'Old OTP bookmark should restart the local login route')
-            elif path == '/authelia/':
+                        'Authelia bookmark without rd should restart the local login route')
+            elif path.startswith('/authelia?'):
+                require(resp.status == 303 and resp.getheader('Location') == '/authelia/?' + return_query,
+                        'Adding a slash must preserve the complete Authelia return query')
+            elif path.startswith('/authelia/?'):
                 require(resp.status == 200 and b'authelia' in body.lower(), 'Missing Authelia portal')
             elif path == '/chat/main':
                 require(resp.status == 303 and resp.getheader('Location') == '/login',

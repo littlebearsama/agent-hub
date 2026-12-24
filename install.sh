@@ -48,7 +48,6 @@ if [[ -e "$profile" || -L "$profile" || -e "$units/$unit" || -e "$units/$unit.d"
     echo '已检测到 agenthub 配置或服务。保留原配置，只检查现有网关。'
     [[ ! -L "$profile" && -f "$profile/openclaw.json" ]] || fail '安装不完整，请检查 docs/install-linux.md。'
     python3 checks/web_gateway.py || fail '现有服务未通过检查，请用 $agenthub-setup 诊断，勿覆盖配置。'
-    echo '已验证本机控制台 http://127.0.0.1:47357/'
     exit 0
 fi
 [[ -z "$(ss -H -ltn 'sport = :47357')" ]] || fail '47357 端口已占用，本机部署已停止。'

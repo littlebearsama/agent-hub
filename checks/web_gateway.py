@@ -55,7 +55,11 @@ def check_service():
     status = json.loads(output(*CLI, "gateway", "status", "--json"))
     if not status["rpc"].get("ok") or status["gateway"].get("port") != PORT:
         raise SystemExit("AgentHub RPC check failed")
-    print("AgentHub: enabled, active, loopback only, ready, Control UI and RPC OK")
+    print("AgentHub: enabled, active, loopback only, ready, UI assets and CLI RPC OK")
+    if trusted:
+        print("浏览器请通过 HTTPS 登录代理访问。网关端口 47357 仅用于后端连接。")
+    else:
+        print(f"本机控制台 http://127.0.0.1:{PORT}/")
 
 
 def approval_test(expected):
