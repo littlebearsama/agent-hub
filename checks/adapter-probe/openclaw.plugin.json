@@ -1,0 +1,7 @@
+{
+  "id": "lab",
+  "name": "AgentHub isolated probe",
+  "activation": {"onStartup": true},
+  "contracts": {"gatewayMethodDispatch": ["authenticated-request"]},
+  "configSchema": {"type":"object","additionalProperties":false,"properties":{}}
+}

@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 from urllib.parse import parse_qs, urlsplit
 
+from office_routes import CHAT, OFFICE, google_start, office_routes
 from tailscale_policy import query
 from tailscale_serve import require
 
@@ -26,33 +27,40 @@ def check_portal(host):
             and rules['default_policy'] == 'deny' and rules['rules'] == [
                 {'domain': host, 'subject': ['user:agenthub'], 'policy': 'two_factor'}],
             'Check Authelia listener, user and mandatory second factor')
-    require((folder / 'Caddyfile').read_bytes() == (source / 'Caddyfile').read_bytes()
+    template = (source / 'Caddyfile').read_text()
+    target = config['session']['cookies'][0]['default_redirection_url']
+    landing = OFFICE if target == 'https://' + host + OFFICE else CHAT
+    require(target == 'https://' + host + landing, 'Wrong Authelia landing')
+    expected = office_routes(template) if landing == OFFICE else template
+    require((folder / 'Caddyfile').read_text() == expected
             and (folder / 'www/index.html').read_bytes() == (source / 'index.html').read_bytes(),
             'Installed Caddy configuration or homepage differs from template')
     conn = http.client.HTTPConnection('127.0.0.1', 47444, timeout=5)
     try:
         conn.request('GET', '/')
         resp = conn.getresponse()
-        require(resp.status == 303 and resp.getheader('Location') == f'https://{host}/chat/main',
-                'Local shortcut must redirect to the protected HTTPS chat')
+        require(resp.status == 303 and resp.getheader('Location') == f'https://{host}{landing}',
+                'Local shortcut must redirect to the protected HTTPS landing')
     finally:
         conn.close()
 
+    return landing
 
-def check_local_return(host, port=443):
+
+def check_local_return(host, port=443, landing=CHAT):
     # The route preference conveys no authentication. Use a fresh anonymous request.
     origin = 'https://' + host
     conn = (http.client.HTTPSConnection(host, timeout=18) if port == 443 else
             http.client.HTTPConnection('127.0.0.1', port, timeout=5))
     try:
-        conn.request('GET', '/chat/main', headers={'Host': host, 'Accept': 'text/html',
+        conn.request('GET', landing, headers={'Host': host, 'Accept': 'text/html',
                                                    'Cookie': '__Host-ah-route=local'})
         resp = conn.getresponse()
         dest = urlsplit(resp.getheader('Location', ''))
         require(resp.status == 302 and dest.scheme == 'https' and dest.netloc == host
                 and dest.path == '/authelia/'
-                and parse_qs(dest.query).get('rd') == [origin + '/chat/main'],
-                'Expected Authelia to return to the protected chat page after login')
+                and parse_qs(dest.query).get('rd') == [origin + landing],
+                'Expected Authelia to return to the protected page after login')
         return dest.query
     finally:
         conn.close()
@@ -106,8 +114,11 @@ def main():
     units = ['agenthub-google']
     routes_to_check = ['/', '/oauth2/auth', '/oauth2/start?rd=%2F']
     if args.portal:
-        check_portal(host)
-        return_query = check_local_return(host)
+        landing = check_portal(host)
+        return_query = check_local_return(host, landing=landing)
+        if landing == OFFICE:
+            routes_to_check.extend([OFFICE, google_start(landing)])
+            check_local_return(host, landing='/chat/main/agenthub-check')
         units.extend(['agenthub-caddy', 'agenthub-authelia', 'agenthub-portal-funnel'])
         bookmarks = ('/authelia', '/authelia/', '/authelia/2fa/one-time-password')
         routes_to_check += ['/login/local', '/login/google', *bookmarks,
@@ -130,7 +141,7 @@ def main():
                         'Expected the local portal shortcut, not the direct gateway')
             elif path in ('/login/local', '/login/google'):
                 local = path.endswith('/local')
-                dest = '/chat/main' if local else '/oauth2/start?rd=%2Fchat%2Fmain'
+                dest = landing if local else google_start(landing)
                 cookie = resp.getheader('Set-Cookie', '')
                 require(resp.status == 303 and resp.getheader('Location') == dest
                         and cookie.startswith('__Host-ah-route=' + path.split('/')[-1] + ';')
@@ -143,7 +154,7 @@ def main():
                         'Adding a slash must preserve the complete Authelia return query')
             elif path.startswith('/authelia/?'):
                 require(resp.status == 200 and b'authelia' in body.lower(), 'Missing Authelia portal')
-            elif path == '/chat/main':
+            elif path in (CHAT, OFFICE):
                 require(resp.status == 303 and resp.getheader('Location') == '/login',
                         'Expected sign-in before chat')
             elif path == '/':

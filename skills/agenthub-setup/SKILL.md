@@ -13,6 +13,7 @@ description: 在 Linux x86_64 主机搭建、修改、迁移或排查 AgentHub�
 2. 引入依赖前比较操作效果、原会话定位、事件真实性、代理登录兼容性、权限、维护成本和素材许可。区分源码审查、演示和真实联测。虚拟办公室先用隔离数据试用，比较后再定。参考 `docs/decisions/0009-workbench.md`。
 3. 需要原生工作看板时先运行 `python3 scripts/workboard.py`。在已授权搭建时才加 `--apply`。从独立会话板点进原对话，检查项目、会话和连接。禁止为展示开启自动派发或降低认证要求。
 4. 本机虚拟办公室按 `docs/visuals.md` 单独安装和验收。先用 `bash scripts/install-visuals.sh --check` 核对已有部署。仅在明确要搭建演示并且目标为空时用 `--apply`。用临时浏览器验证两个方向的切换、三名 3D 模拟角色和回到选择页。模拟器连接成功不能证明已连接生产会话。
+5. [只读工作台](../../docs/office.md)只在用户选择的单所有者双登录实例安装，先检查现有 Workboard 和显式会话绑定。用 `bash checks/adapter-probe/run.sh --browser` 验证网关重启、跨登录偏好、移动视口与原会话。出现设备令牌提示时对照网关错误码，在隔离环境分别用 `OFFICE_RETRY_TEST=baseline` 和 `OFFICE_RETRY_TEST=patched` 运行同一命令，验证同浏览器 Google → Authelia → Google 的自动恢复。保留私有回滚目录。升级前撤销固定版本的自定义 UI 并重新验证原生支持。
 
 ## 本机搭建
 

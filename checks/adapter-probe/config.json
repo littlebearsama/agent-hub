@@ -1,0 +1,110 @@
+{
+  "gateway": {
+    "mode": "local",
+    "port": 47990,
+    "bind": "loopback",
+    "trustedProxies": [
+      "127.0.0.1"
+    ],
+    "controlUi": {
+      "allowedOrigins": [
+        "https://sandbox.example",
+        "http://127.0.0.1:47991"
+      ]
+    },
+    "auth": {
+      "mode": "trusted-proxy",
+      "trustedProxy": {
+        "allowLoopback": true,
+        "userHeader": "x-forwarded-email",
+        "requiredHeaders": [
+          "x-forwarded-proto",
+          "x-forwarded-for"
+        ],
+        "allowUsers": [
+          "owner@example.org",
+          "agenthub-local",
+          "reader@example.org",
+          "guest@example.org",
+          "writer@example.org"
+        ],
+        "deviceAutoApprove": {
+          "enabled": true,
+          "scopes": [
+            "operator.read",
+            "operator.write",
+            "operator.approvals",
+            "operator.questions"
+          ]
+        }
+      },
+      "identityScopes": {
+        "owner@example.org": [
+          "operator.admin"
+        ],
+        "reader@example.org": [
+          "operator.read"
+        ],
+        "guest@example.org": [
+          "operator.sessions.read"
+        ],
+        "writer@example.org": [
+          "operator.write"
+        ]
+      }
+    }
+  },
+  "plugins": {
+    "load": {
+      "paths": [
+        "/work/home/.openclaw-agenthub/extensions/lab",
+        "/work/home/.openclaw-agenthub/extensions/hub-office"
+      ]
+    },
+    "allow": [
+      "workboard",
+      "lab",
+      "hub-office"
+    ],
+    "entries": {
+      "workboard": {
+        "enabled": true
+      },
+      "lab": {
+        "enabled": true
+      },
+      "hub-office": {
+        "enabled": true,
+        "config": {
+          "cards": "alpha",
+          "team": "team",
+          "sessions": [
+            "agent:main:agenthub-check"
+          ]
+        }
+      }
+    }
+  },
+  "models": {
+    "providers": {
+      "fixture": {
+        "api": "openai-completions",
+        "baseUrl": "http://127.0.0.1:1",
+        "apiKey": "sandbox-fixture",
+        "models": [
+          {
+            "id": "test",
+            "name": "Test"
+          }
+        ]
+      }
+    }
+  },
+  "agents": {
+    "defaults": {
+      "model": {
+        "primary": "fixture/test"
+      }
+    }
+  }
+}
