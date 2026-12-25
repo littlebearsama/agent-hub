@@ -58,7 +58,7 @@ try {
   assert(a.profile && b.profile && a.profile !== b.profile);
   assert.deepEqual(b.scopes, ['operator.read']);
   assert.equal(b.cards,1);
-  assert.equal(b.sessions,2);
+  assert.equal(b.sessions,3);
   assert.equal((await guest.call('lab.read')).error.code, 'FORBIDDEN');
   assert.deepEqual(await request(reader,'lab.checkWriteDenied'), {ok:false,code:'FORBIDDEN'});
   console.log('Caller identity, nested Workboard reads, scope denial and write denial OK');
@@ -95,6 +95,59 @@ try {
   }
   console.log('Scoped invalidations and conditional reads OK');
 
+  const create=async (title,sessionKey)=>{
+    const result=await request(owner,'workboard.cards.create',{boardId:'alpha',title,status:'backlog',agentId:'main',sessionKey});
+    return result.card;
+  };
+  const one=await create('Linked A','agent:main:agenthub-check');
+  const two=await create('Linked B','agent:main:parallel');
+  const outside=await create('Hidden target','agent:main:unrelated');
+  const getShot=()=>request(reader,'hub-office.snapshot');
+  const shot=await getShot();
+  const lookup=(id,rows=shot.tasks)=>rows.find(t=>t.id===id);
+  assert.equal(shot.sessions.length,2);
+  assert(!JSON.stringify(shot).includes('unrelated'));
+  assert(!JSON.stringify(shot).includes('agent:main:'));
+  assert(!lookup(outside.id).sessionRef);
+  assert(!shot.tasks.find(t=>t.title==='Fixture alpha').sessionRef);
+  const refA=lookup(one.id).sessionRef, refB=lookup(two.id).sessionRef;
+  const resolve=(taskId,ref)=>reader.call('hub-office.resolve',{taskId,ref});
+  assert(refA && refB && refA!==refB);
+  assert.deepEqual((await resolve(one.id,refA)).payload,{agentId:'main',sessionKey:'agent:main:agenthub-check'});
+  assert.deepEqual((await resolve(two.id,refB)).payload,{agentId:'main',sessionKey:'agent:main:parallel'});
+  assert(!(await resolve(one.id,refB)).ok);
+  assert(!(await resolve(outside.id,refA)).ok);
+  assert(!(await guest.call('hub-office.resolve',{taskId:one.id,ref:refA})).ok);
+  const rebind=key=>request(owner,'workboard.cards.update',{id:one.id,patch:{sessionKey:key}});
+  await rebind('agent:main:parallel');
+  assert(!(await resolve(one.id,refA)).ok);
+  assert.equal(lookup(one.id,(await getShot()).tasks).sessionRef,refB);
+  await rebind('agent:main:agenthub-check');
+  console.log('Same-label sessions, precise task routing, stale link and hidden target denial OK');
+  const fs=await import('node:fs');
+  const state='/work/home/.openclaw-agenthub';
+  const key='agent:main:agenthub-check';
+  const rows=(await request(reader,'workboard.sessionsBoard.read',{boardId:'team'})).sessions;
+  const modelPath=state+'/hub-office-models.json';
+  const report={collectedAt:Date.now(),samples:20,flagged:3,private:'never-visible',
+    projects:[{group:'mono_depth',model:'Sample',stages:[2,4]}],
+    runs:[{run:901,step:200,raw:.2,rmse:1,affine:.05,normal:.12,severe:.65}]};
+  const save=id=>fs.writeFileSync(modelPath,JSON.stringify({sessionKey:key,sessionId:id,taskId:one.id,report}),{mode:0o600});
+  save('obsolete');
+  assert.equal((await getShot()).models,null);
+  save(rows.find(s=>s.key===key).sessionId);
+  const models=(await getShot()).models;
+  assert.equal(models.runs.length,1);
+  assert(!JSON.stringify(models).includes('never-visible'));
+  console.log('Model view bound to current card and session ID, raw fields excluded');
+  if(fs.existsSync('/bridge/report.json')){
+    Object.assign(report,JSON.parse(fs.readFileSync('/bridge/report.json','utf8')));
+    save(rows.find(s=>s.key===key).sessionId);
+  }
+  const sample=await request(owner,'sessions.create',{key:'agent:main:empty-project',agentId:'main',label:'AgentHub sandbox project'});
+  assert(sample.key==='agent:main:empty-project' && !sample.runId);
+  assert.equal(one.status,'backlog');
+  console.log('Native empty session creation and backlog card OK');
   const home=async c=>(await request(c,'lab.home')).view;
   assert.equal(await home(owner),'office2d');
   await request(owner,'lab.remember',{view:'tasks'});
@@ -122,9 +175,9 @@ try {
   const snapshot = c=>request(c,'hub-office.snapshot');
   const shot = await snapshot(reader2);
   assert.equal(shot.view,'office2d');
-  assert.deepEqual(shot.tasks.map(t=>t.title),['Fixture alpha']);
-  assert.equal(shot.sessions.length,1);
-  const target=await request(reader2,"hub-office.resolve",{ref:shot.sessions[0].ref});
+  assert.equal(shot.tasks.length,4);
+  assert.equal(shot.sessions.length,2);
+  const target=await request(reader2,"hub-office.resolve",{ref:shot.tasks.find(t=>t.title==="Linked A").sessionRef});
   assert.deepEqual(target,{agentId:"main",sessionKey:"agent:main:agenthub-check"});
   assert.equal((await reader2.call('hub-office.remember',{view:'tasks'})).ok,false);
   await request(writer2,'hub-office.remember',{view:'tasks'});

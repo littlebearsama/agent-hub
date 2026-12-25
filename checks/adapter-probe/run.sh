@@ -13,6 +13,10 @@ cleanup() {
   rm -rf "$bridge"
 }
 trap cleanup EXIT
+if [[ ${OFFICE_MODEL_PREVIEW:-} == 1 ]]; then
+  python3 -c 'import json,sys;print(json.dumps(json.load(sys.stdin)["report"]))' \
+    <"$HOME/.openclaw-agenthub/hub-office-models.json" >"$bridge/report.json"
+fi
 if [[ ${OFFICE_RETRY_TEST:-} == patched ]]; then
   python3 ../../scripts/office_ui.py "$runtime/lib/node_modules/openclaw/dist/control-ui" "$bridge/ui"
 fi

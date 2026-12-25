@@ -4,7 +4,7 @@ if(process.env.AGENTHUB_ISOLATED_PROBE!=='1'||process.env.HOME!=='/work/home') t
 const dir='/work/home/.openclaw-agenthub/agents/main/sessions';
 mkdirSync(dir,{recursive:true});
 const rows={};
-for(const key of ['agenthub-check','unrelated']) {
-  rows['agent:main:'+key]={sessionId:randomUUID(),label:'Example '+key,updatedAt:Date.now()};
+for(const key of ['agenthub-check','parallel','unrelated']) {
+  rows['agent:main:'+key]={sessionId:randomUUID(),label:key==='unrelated'?'unrelated':'Example team',updatedAt:Date.now()};
 }
 writeFileSync(dir+'/sessions.json',JSON.stringify(rows));

@@ -1,4 +1,4 @@
-const views={office2d:'2D 办公室',tasks:'任务看板',sessions:'协作会话'};
+const views={office2d:'2D 办公室',tasks:'任务看板',sessions:'协作会话',models:'模型开发'};
 const statuses={backlog:'待分析',todo:'待处理',ready:'待处理',in_progress:'执行中',running:'执行中',
   review:'待审核',done:'已完成',blocked:'已阻塞',cancelled:'已取消',idle:'空闲',active:'活跃'};
 function element(tag,css,text){
@@ -35,11 +35,14 @@ function mount(container,{host,signal}){
   root.append(header,tabs,main,footer);
   container.replaceChildren(root);
 
-  async function openSession(row){
+  async function openSession(row,task){
     const start=epoch;
     try{
-      const target=await host.request('hub-office.resolve',{ref:row.ref});
-      if(!disposed && start===epoch && data?.sessions.some(s=>s.ref===row.ref)) host.sessions.open(target);
+      const params=task?{ref:row.ref,taskId:task.id}:{ref:row.ref};
+      const target=await host.request('hub-office.resolve',params);
+      if(disposed || start!==epoch || !data?.sessions.some(s=>s.ref===row.ref)) return;
+      if(task && !data.tasks.some(t=>t.id===task.id && t.sessionRef===row.ref)) return;
+      host.sessions.open(target);
     }catch{
       notice.textContent='会话已变更或不可访问，请刷新后重试';
     }
@@ -59,7 +62,83 @@ function mount(container,{host,signal}){
       element('strong','',row.label));
     info.append(who,button('进入会话',()=>openSession(row)));
     block.append(info);
+    for(const task of data.tasks.filter(t=>t.sessionRef===row.ref)){
+      block.append(element('div','ho-related',(statuses[task.status]||task.status)+' · '+task.title));
+    }
     return block;
+  }
+  function taskCard(t){
+    const card=element('article','ho-item ho-task');
+    card.append(element('small','',statuses[t.status]||t.status),element('strong','',t.title));
+    const row=data.sessions.find(s=>s.ref===t.sessionRef);
+    if(!row){
+      card.append(element('small','ho-empty','暂无可打开的会话'));
+      return card;
+    }
+    const detail=element('div','ho-info');
+    detail.append(element('span','',row.agent+' · '+row.label),button('进入任务会话',()=>openSession(row,t)));
+    card.append(detail);
+    return card;
+  }
+  function modelView(){
+    const report=data.models;
+    const {projects,runs,samples,flagged}=report;
+    const section=element('section','ho-models');
+    const fmt=n=>(n*100).toFixed(3)+'%';
+    const number=n=>n.toLocaleString('zh-CN');
+    const time=new Date(report.collectedAt).toLocaleString('zh-CN',{hour12:false});
+    section.append(element('small','','服务器只读快照 · '+time+' · 刷新仅重读已采集的数据'));
+    const metrics=element('div','ho-metrics');
+    const scores=[['raw','原始 AbsRel'],['rmse','原始 RMSE'],['affine','仿射对齐 AbsRel']];
+    for(const [field,label] of scores){
+      const best=runs.reduce((a,b)=>a[field]<=b[field]?a:b);
+      const box=element('div');
+      box.append(element('small','',label+' 最低'),element('strong','',field==='rmse'?best.rmse.toFixed(3)+' m':fmt(best[field])),
+        element('span','','Run '+best.run));
+      metrics.append(box);
+    }
+    const intro=element('div','ho-info');
+    const overview=element('button','',projects.length+' 个工程 · 查看目录 ↓');
+    overview.onclick=()=>directory.scrollIntoView({block:'start'});
+    intro.append(element('strong','',runs.length+' 组测试 · '+number(samples)+' 张图像'),overview);
+    section.append(intro,taskCard(data.tasks.find(t=>t.id===report.taskId)));
+    section.append(element('h2','','ZipDepth · Rolling T2 测试'),metrics);
+    section.append(element('p','',number(samples)+' 张 · 512 × 288 · 真值深度 ≤ 3 m · 按图平均 · 误差越低越好。仿射对齐结果只用于比较形状。'));
+    const wrap=element('div','ho-scroll'), table=element('table');
+    const head=table.createTHead().insertRow();
+    for(const label of ['Run','最佳步数','原始 AbsRel','RMSE (m)','未标记 '+number(samples-flagged),'严重标记 '+number(flagged),'仿射 AbsRel']){
+      const th=element('th','',label);
+      th.scope='col';
+      head.append(th);
+    }
+    const body=table.createTBody();
+    for(const row of [...runs].sort((a,b)=>a.raw-b.raw)){
+      const tr=body.insertRow();
+      for(const key of ['run','step','raw','rmse','normal','severe','affine']){
+        const td=tr.insertCell();
+        td.textContent=key==='run'?row.run:key==='step'?number(row.step):key==='rmse'?row.rmse.toFixed(3):fmt(row[key]);
+        if(key!=='run' && key!=='step' && runs.every(r=>r[key]>=row[key])) td.className='ho-best';
+      }
+    }
+    wrap.tabIndex=0;
+    wrap.append(table);
+    section.append(wrap,element('small','','按原始 AbsRel 排序。两列质量分组均为原始 AbsRel，绿色标出各列最低值。'));
+    const groups={mono_depth:'单目深度与深度补全',object_pose_estimation:'物体位姿',stereo:'双目视觉',slam_net:'SLAM 与匹配',detection:'目标检测'};
+    const labels=['','立题','分析','数据','训练','导出','转换','板测','感知工程'];
+    const directory=element('h2','','模型工程 · '+projects.length);
+    section.append(directory,element('p','','按 my_* 工作目录统计。阶段标签表示已有对应目录，完成情况需查验报告。'));
+    for(const group of new Set(projects.map(p=>p.group))){
+      const rows=projects.filter(p=>p.group===group);
+      const block=element('details');
+      block.append(element('summary','',(groups[group]||group)+' · '+rows.length));
+      for(const item of rows){
+        const line=element('div','ho-info');
+        line.append(element('span','',item.model),element('small','',item.stages.map(n=>labels[n]||'S'+n).join(' · ')||'未标注阶段'));
+        block.append(line);
+      }
+      section.append(block);
+    }
+    return section;
   }
   function tasks(){
     const list=element('section','ho-list');
@@ -74,15 +153,11 @@ function mount(container,{host,signal}){
       for(const [key,items] of groups){
         const column=element('div','ho-column');
         column.append(element('small','',(statuses[key]||key)+' · '+items.length));
-        for(const t of items) column.append(element('article','ho-item',t.title));
+        for(const t of items) column.append(taskCard(t));
         columns.append(column);
       }
       list.append(columns);
-    }else for(const t of data.tasks){
-      const item=element('article','ho-item');
-      item.append(element('small','',statuses[t.status]||t.status),element('strong','',t.title));
-      list.append(item);
-    }
+    }else for(const t of data.tasks) list.append(taskCard(t));
     if(!data.tasks.length) list.append(element('p','','暂无任务'));
     return list;
   }
@@ -91,11 +166,13 @@ function mount(container,{host,signal}){
     tabs.replaceChildren();
     if(!data) return;
     for(const [id,label] of Object.entries(views)){
+      if(id==='models' && !data.models) continue;
       const tab=button(label,()=>select(id));
       tab.setAttribute('aria-pressed',String(view===id));
       tabs.append(tab);
     }
     main.dataset.view=view;
+    if(view==='models'){ main.append(modelView()); return }
     if(view!=='tasks'){
       const list=element('section','ho-list');
       list.append(element('h2','','会话  ·  '+data.sessions.length));
@@ -110,6 +187,7 @@ function mount(container,{host,signal}){
     if(!data || view===id) return;
     view=id;
     draw();
+    root.scrollTop=0;
     if(!host.connection.canWrite && !host.connection.canAdmin){
       notice.textContent='只读身份，仅本次切换';
       return;
@@ -143,8 +221,20 @@ function mount(container,{host,signal}){
       if(result.version!==1) throw Error();
       if(!data) notice.textContent='已同步 · 只读展示';
       lastSync=new Date().toLocaleTimeString();
+      if(view==='models' && data?.models && result.models){
+        if(result.models.collectedAt===data.models.collectedAt &&
+            JSON.stringify(data.tasks)===JSON.stringify(result.tasks) &&
+            JSON.stringify(data.sessions)===JSON.stringify(result.sessions)){
+          notice.textContent='已检查 · 暂无新快照';
+          return;
+        }
+      }
       data=result;
       view??=Object.hasOwn(views,data.view)?data.view:'office2d';
+      if(view==='models' && !data.models){
+        view='office2d';
+        notice.textContent='模型快照或会话不可用，已返回办公室';
+      }
       draw();
     }catch{
       if(!disposed && start===epoch) reset('无法读取项目，请检查连接和权限后刷新');

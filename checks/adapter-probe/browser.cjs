@@ -40,7 +40,7 @@ async function main() {
     const root=page.locator('.hub-office');
     page.setDefaultTimeout(10000);
     await page.goto(url);
-    await root.locator('[data-view=office2d] img').evaluate(img=>img.decode());
+    await root.locator('[data-view=office2d] img').first().evaluate(img=>img.decode());
     await root.getByText('Fixture alpha').waitFor();
     assert(!((await root.innerText()).includes('unrelated')));
     if(process.env.OFFICE_SCREENSHOT) await page.screenshot({path:process.env.OFFICE_SCREENSHOT});
@@ -76,7 +76,7 @@ async function main() {
     await second.close();
     await root.getByText('2D 办公室').click();
     await root.getByText('已保存为首页').waitFor();
-    await root.locator('img').evaluate(img=>img.decode());
+    await root.locator('img').first().evaluate(img=>img.decode());
     assert(await root.evaluate(node=>node.scrollWidth<=node.clientWidth));
     if(process.env.OFFICE_SCREENSHOT) await page.screenshot({path:process.env.OFFICE_SCREENSHOT+'.mobile.png'});
     if(process.env.OFFICE_RETRY_TEST==='patched'){
@@ -87,7 +87,40 @@ async function main() {
       console.log('Original identity restored its own preference after switching back');
       await root.getByText('协作会话').click();
     }
-    await root.getByText('进入会话').click();
+    const task=title=>root.locator('.ho-task').filter({hasText:title});
+    const tab=async name=>{
+      const btn=root.getByRole('button',{name,exact:true});
+      if(await btn.getAttribute('aria-pressed')!=='true'){
+        await btn.click();
+        await root.getByText('已保存为首页').waitFor();
+      }
+    };
+    await tab('2D 办公室');
+    assert.equal(await task('Hidden target').locator('button').count(),0);
+    assert.equal(await task('Fixture alpha').locator('button').count(),0);
+    await task('Linked A').getByRole('button').click();
+    await page.waitForURL('**/chat/main/agenthub-check');
+    await page.goto(url);
+    await tab('任务看板');
+    await task('Linked B').getByRole('button').click();
+    await page.waitForURL('**/chat/main/parallel');
+    await page.goto(url);
+    await tab('模型开发');
+    await page.reload();
+    await root.locator('[data-view=models] table').waitFor();
+    assert(await root.evaluate(node=>node.scrollWidth<=node.clientWidth));
+    await root.locator('summary').first().click();
+    if(process.env.OFFICE_MODEL_PREVIEW==='1'){
+      assert.equal(await root.locator('tbody tr').count(),12);
+      await root.getByText('zipdepth',{exact:true}).waitFor();
+    }else await root.getByText('Sample',{exact:true}).waitFor();
+    assert(!((await root.innerText()).includes('never-visible')));
+    await root.locator('header').scrollIntoViewIfNeeded();
+    if(process.env.OFFICE_SCREENSHOT) await page.screenshot({path:process.env.OFFICE_SCREENSHOT+'.models.png'});
+    await page.setViewportSize({width:1280,height:840});
+    if(process.env.OFFICE_SCREENSHOT) await page.screenshot({path:process.env.OFFICE_SCREENSHOT+'.wide.png'});
+    await task('Linked A').getByRole('button').click();
+    console.log('2D, board and model view route two parallel tasks to their exact sessions');
     await page.waitForURL('**/chat/main/agenthub-check');
     await page.reload();
     await page.getByText('已连接',{exact:true}).first().waitFor();

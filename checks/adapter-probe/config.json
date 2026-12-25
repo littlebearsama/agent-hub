@@ -79,7 +79,8 @@
           "cards": "alpha",
           "team": "team",
           "sessions": [
-            "agent:main:agenthub-check"
+            "agent:main:agenthub-check",
+            "agent:main:parallel"
           ]
         }
       }

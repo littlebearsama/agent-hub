@@ -3,10 +3,10 @@ import {getGatewayRequestAuthorityV1} from 'openclaw/plugin-sdk/gateway-request-
 import {resolveStateDir} from 'openclaw/plugin-sdk/state-paths';
 import {DatabaseSync} from 'node:sqlite';
 import {join} from 'node:path';
-import {createHash} from 'node:crypto';
+import {reference,visibleSessions,linkTasks,resolveTarget} from './links.mjs';
+import {readModels} from './models.mjs';
 
-const views = new Set(['office2d','tasks','sessions']);
-const reference = row => createHash('sha256').update(JSON.stringify([row.key,row.sessionId])).digest('hex');
+const views = new Set(['office2d','tasks','sessions','models']);
 
 async function readBoard(auth, method, boardId, field) {
   const rows = [];
@@ -45,7 +45,16 @@ export default {
     }
     async function visible(auth) {
       const rows = await readBoard(auth,'workboard.sessionsBoard.read',config.team,'sessions');
-      return rows.filter(s=> !s.archived && s.sessionId && allowed.has(s.key) && s.key.split(':')[1]===s.agentId);
+      return visibleSessions(rows,allowed);
+    }
+    async function project(auth) {
+      const cards = await readBoard(auth,'workboard.cards.list',config.cards,'cards');
+      const sessions = await visible(auth);
+      const tasks = linkTasks(cards,config.cards,sessions);
+      return {tasks,sessions};
+    }
+    function models({tasks,sessions}){
+      return readModels(join(resolveStateDir(),'hub-office-models.json'),tasks,sessions);
     }
     function method(name, scope, validate, run) {
       api.registerGatewayMethod('hub-office.'+name, async ({params,respond})=>{
@@ -64,23 +73,25 @@ export default {
       },{scope});
     }
     method('snapshot','operator.read', p=>!Object.keys(p).length, async auth=>{
-      const cards = await readBoard(auth,'workboard.cards.list',config.cards,'cards');
-      const sessions = await visible(auth);
+      const {tasks,sessions} = await project(auth);
       return {
         version:1, view:preferences(auth),
-        tasks:cards.filter(c=>c.metadata?.automation?.boardId===config.cards)
-          .map(c=>({id:c.id,title:c.title,status:c.status})),
+        tasks, models:models({tasks,sessions}),
         sessions:sessions.map(s=>({ref:reference(s),agent:s.agentId,label:s.label || s.agentId,
           run:s.run,lastActivityAt:s.lastActivityAt})),
       };
     });
     method('remember','operator.write',p=>Object.keys(p).length===1 && views.has(p.view),
-      (auth,p)=>({view:preferences(auth,p.view)}));
-    method('resolve','operator.read',p=>Object.keys(p).length===1 && typeof p.ref==='string' && /^[a-f0-9]{64}$/.test(p.ref),
       async (auth,p)=>{
-        const row = (await visible(auth)).find(s=>reference(s)===p.ref);
-        if (!row) throw Error('Session unavailable');
-        return {sessionKey:row.key,agentId:row.agentId};
+        if(p.view==='models' && !models(await project(auth))) throw Error('Unavailable');
+        return {view:preferences(auth,p.view)};
+      });
+    method('resolve','operator.read',p=>typeof p.ref==='string' && /^[a-f0-9]{64}$/.test(p.ref) &&
+      (Object.keys(p).length===1 || (Object.keys(p).length===2 && typeof p.taskId==='string' && !!p.taskId)),
+      async (auth,p)=>{
+        if(!p.taskId) return resolveTarget([],await visible(auth),p);
+        const {tasks,sessions} = await project(auth);
+        return resolveTarget(tasks,sessions,p);
       });
   },
 };

@@ -21,3 +21,21 @@
 .hub-office .ho-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px}
 .hub-office .ho-column{background:color-mix(in srgb,currentColor 4%,transparent);border-radius:12px;padding:12px}
 .hub-office .ho-column .ho-item{margin:8px 0;font-weight:550}
+.hub-office .ho-task .ho-info,.hub-office .ho-empty{display:flex;margin-top:14px;font-size:13px;overflow-wrap:anywhere}
+.hub-office .ho-task button{padding:6px 10px;font-size:13px}
+.hub-office .ho-related{padding:10px 16px;border-top:1px solid var(--line);font-size:13px}
+.hub-office .ho-models{min-width:0}
+.hub-office .ho-models h2{font-size:18px;margin-top:26px}
+.hub-office .ho-models .ho-task{margin-top:12px}
+.hub-office .ho-models p{font-size:13px;opacity:.78}
+.hub-office .ho-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(174px,100%),1fr));gap:10px}
+.hub-office .ho-metrics>div{padding:14px;border-radius:14px;background:color-mix(in srgb,#46aa94 11%,transparent);font-size:12px}
+.hub-office .ho-metrics strong{font-size:23px}
+.hub-office .ho-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;margin:12px 0}
+.hub-office .ho-scroll table{width:100%;border-collapse:collapse;white-space:nowrap;font-variant-numeric:tabular-nums}
+.hub-office .ho-scroll :is(th,td){font-size:13px;text-align:right;padding:10px 12px;border-bottom:1px solid var(--line)}
+.hub-office .ho-scroll th{background:color-mix(in srgb,currentColor 5%,transparent)}
+.hub-office .ho-scroll .ho-best{font-weight:700;background:color-mix(in srgb,#3ec79f 24%,transparent)}
+.hub-office .ho-models details{border-bottom:1px solid var(--line);padding:12px 0}
+.hub-office .ho-models summary{cursor:pointer;font-weight:600}
+.hub-office .ho-models details .ho-info{padding:8px 12px 0;overflow-wrap:anywhere}
