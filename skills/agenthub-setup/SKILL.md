@@ -7,6 +7,13 @@ description: 在 Linux x86_64 主机搭建、修改、迁移或排查 AgentHub�
 
 先定位平台仓库。安装脚本创建的用户级 Skill 是软链接，对本文件取真实路径后向上两级即可找到仓库根。检查根目录包含 `install.sh`、`templates/subscription.batch.json` 和 `checks/web_gateway.py`。如果只安装了 Skill，优先找用户已有的 `agent-hub` 仓库。需要下载时，在用户选择的空闲目录执行 `git clone https://github.com/littlebearsama/agent-hub.git`，不要覆盖原目录。以下路径都相对仓库根。
 
+## 每次改动前先查现成能力
+
+1. 按工作台能力拆分需求。先核对本机 OpenClaw 版本、随附插件、配置和当前官方文档，再查上游或 GitHub 的现成插件与独立工程。记录版本、出处和复用缺口。不要把未启用当成不支持。
+2. 引入依赖前比较操作效果、原会话定位、事件真实性、代理登录兼容性、权限、维护成本和素材许可。区分源码审查、演示和真实联测。虚拟办公室先用隔离数据试用，比较后再定。参考 `docs/decisions/0009-workbench.md`。
+3. 需要原生工作看板时先运行 `python3 scripts/workboard.py`。在已授权搭建时才加 `--apply`。从独立会话板点进原对话，检查项目、会话和连接。禁止为展示开启自动派发或降低认证要求。
+4. 本机虚拟办公室按 `docs/visuals.md` 单独安装和验收。先用 `bash scripts/install-visuals.sh --check` 核对已有部署。仅在明确要搭建演示并且目标为空时用 `--apply`。用临时浏览器验证两个方向的切换、三名 3D 模拟角色和回到选择页。模拟器连接成功不能证明已连接生产会话。
+
 ## 本机搭建
 
 1. 先执行 `bash install.sh --check`。如果已有服务，确认正在使用的 profile、回环端口和认证模式。已通过检查的现有实例不需要再次初始化。遇到缺失依赖、残留配置或端口冲突，依据 `docs/install-linux.md` 和 `docs/web-service.md` 定位失败步骤，保留用户配置。

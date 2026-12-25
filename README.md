@@ -96,6 +96,14 @@ flowchart TD
 
 临时停止本机网关可运行 `systemctl --user stop openclaw-gateway-agenthub.service`。双登录模式要撤回公网，请先停止 `agenthub-portal-funnel.service` 并核对发布状态。完整回滚见各入口的搭建指南。只卸载 Skill 时，确认 `~/.agents/skills/agenthub-setup` 是本仓库创建的软链接，再执行 `unlink ~/.agents/skills/agenthub-setup`。
 
+## Agent 对话工作台
+
+已部署网关后，可选运行 `python3 scripts/workboard.py --apply` 启用内置 Workboard。运行 `python3 scripts/workboard.py` 只读检查。登录后从 `/workboard/agenthub-tasks` 管理任务，从 `/workboard/agenthub-team` 进入可见原会话。会话板按标题和时间筛选，无法代替项目权限控制。
+
+[工作台依赖选型与虚拟办公室预览](docs/decisions/0009-workbench.md) 列出任务、人工干预、工作流和办公室候选。默认安装不接入第三方办公室。
+
+[双视图演示与自测](docs/visuals.md) 提供独立的 OpenClaw Office 和 Claw3D 模拟环境。可选安装后在主机打开 `http://127.0.0.1:47500/` 切换视图。两个演示均未接入真实会话。
+
 ## 协作边界与后续工作
 
 已在同一主机验证对话回读、两种登录、网页审批和拒绝文件变更。多台物理节点的隔离执行、离线推送和并发审批仍待[验收](checks/acceptance.md)。[角色工作流](templates/WORKFLOW.md)描述实现、验证和只读审查的分工，尚未实现自动调度。

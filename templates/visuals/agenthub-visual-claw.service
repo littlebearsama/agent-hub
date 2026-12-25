@@ -1,0 +1,8 @@
+[Unit]
+Description=AgentHub isolated Claw3D demo
+[Service]
+WorkingDirectory=%h/.local/share/agenthub-visuals
+ExecStart=%h/.local/share/agenthub-visuals/sandbox run
+Restart=on-failure
+RestartSec=4
+UMask=0077

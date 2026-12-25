@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AgentHub · 协作记录</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--bg:#f5f7fa;--card:white;--ink:#172c39;--sub:#586b7a;--line:#dae2e7;--accent:#075e57;--tint:#e4f5f0;--warn:#ab4b16;--warnbg:#fff0e4}
+@media(prefers-color-scheme:dark){:root{--bg:#121a21;--card:#1b2833;--ink:#ebf5f8;--sub:#afc3ce;--line:#374957;--accent:#79e3cd;--tint:#163e3a;--warn:#ffc193;--warnbg:#493124}}
+body{background:var(--bg);color:var(--ink);margin:0;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1100px;margin:auto;padding:clamp(12px,3vw,32px)}
+header,nav,.row,.pair,.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header,nav,.row{justify-content:space-between}
+h1,h2,p{margin:0}h1{font-size:clamp(20px,3vw,26px);font-weight:680;letter-spacing:-.4px}
+h2{font-size:17px;margin:10px 0 14px}small,.muted,time{color:var(--sub);font-size:12px}
+button,a,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:8px 13px;text-decoration:none;cursor:pointer;max-width:100%}
+button:hover,a:hover,button[aria-pressed=true]{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #209de8;outline-offset:2px}
+button:disabled{cursor:wait;opacity:.7}
+nav{margin:20px 0 14px}
+.badge{display:inline-block;border-radius:6px;padding:3px 8px;background:var(--tint);color:var(--accent);font-size:12px;font-weight:600}
+.warn{background:var(--warnbg);color:var(--warn)}
+.grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(240px,1fr);gap:15px;align-items:start}
+section,aside{border-radius:15px;border:1px solid var(--line);background:var(--card);min-width:0;padding:18px;overflow-wrap:anywhere}
+section{padding:15px}aside{position:sticky;top:10px}
+#stream{max-height:540px;overflow:auto;padding:3px}
+.entry{display:grid;grid-template-columns:85px 12px minmax(0,1fr);align-items:start;gap:12px;width:100%;text-align:left;border:1px solid transparent;padding:11px 8px;position:relative}
+time{font-variant-numeric:tabular-nums;line-height:1.7}
+.dot{width:9px;height:9px;display:block;background:var(--accent);border-radius:50%;margin-top:7px}
+.entry:not(:last-child)::after{position:absolute;content:"";top:32px;bottom:-17px;left:109px;width:1px;background:var(--line)}
+.entry strong{display:block;font-size:14px;font-weight:600}
+.pair{align-items:stretch;flex-wrap:nowrap;margin:9px 0;gap:7px}
+.node{display:flex;flex-direction:column;align-items:start;text-align:left;min-width:0;overflow-wrap:anywhere;flex:1;gap:5px;padding:12px}
+.arrow{align-self:center;color:var(--accent);font-size:20px}
+dl{margin:0 0 16px}dt{font-size:12px;color:var(--sub);margin-top:12px}dd{margin:3px 0}
+#note{margin:10px 0 0}#legend{padding:4px 5px 11px}
+a{font-size:13px;color:var(--accent);font-weight:600}
+@media(max-width:690px){.grid{grid-template-columns:1fr}aside{position:static}#stream{max-height:320px}section{padding:9px}.entry{grid-template-columns:68px 9px minmax(0,1fr);gap:8px}.entry:not(:last-child)::after{left:88px}.actions{gap:5px}button,a,select{padding:8px 10px}}
+</style>
+<main>
+<header><div><small>AGENTHUB &nbsp; / &nbsp; WORKBOARD</small><h1>协作记录</h1></div><div class="actions"><span id="source" class="badge"></span><button id="refresh">刷新</button></div></header>
+<p class="muted" id="note" role="status"></p>
+<nav><div class="actions"><button id="time">时间线</button><button id="flow">依赖图</button></div>
+<select id="people" aria-label="筛选负责人"><option value="">所有负责人</option></select></nav>
+<div class="grid"><section><p class="muted" id="legend"></p><div id="stream"></div></section><aside id="detail" aria-label="所选任务"></aside></div>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const board='agenthub-tasks', team='agenthub-team';
+const demo=location.protocol==='file:' && !window.openclaw;
+const statusNames={triage:'待分析',backlog:'需求池',todo:'待执行',scheduled:'已排期',ready:'已就绪',running:'执行中',review:'待验收',blocked:'受阻',done:'已完成'};
+const verbs={created:'建卡',edited:'修改',moved:'状态变更',comment_added:'添加评论',linked:'建立关联',proof_added:'补充证据',artifact_added:'登记产物',attempt_started:'尝试执行',execution_updated:'运行更新',blocked:'阻塞',claimed:'领取'};
+let cards=[], selected='', mode='time', pending=false;
+function element(tag,value,cls){
+ const n=document.createElement(tag);
+ if(value!=null)n.textContent=value;
+ if(cls)n.className=cls;
+ return n;
+}
+function sample(){
+ const names=['确定登录验收条件','修复已登录用户的回跳','检查匿名访问限制','复测旧书签与登录入口','发布前人工验收'];
+ const owners=['Manager','Developer','Reviewer','Tester','Manager'];
+ const states=['done','done','done','running','todo'];
+ const parents=[[],[0],[0],[1,2],[3]];
+ return names.map((title,i)=>({id:String(i),title,agentId:owners[i],status:states[i],
+   metadata:{automation:{boardId:board},links:parents[i].map(n=>({type:'parent',targetCardId:String(n)}))},
+   events:[{kind:'created',at:Date.UTC(2026,11,24,2,i),toStatus:'todo'},...(i===4?[]:[{kind:'moved',at:Date.UTC(2026,11,24,2,6+i*3),toStatus:states[i]}])]}));
+}
+function sessionPath(key){
+ if(typeof key!=='string'||!/^agent:[a-zA-Z0-9_-]+:[a-zA-Z0-9_-]+(?::[a-zA-Z0-9_-]+)*$/.test(key))return '';
+ const [,agent,...parts]=key.split(':');
+ if(parts.includes('incognito')||parts.includes('subagent')||parts.includes('cron'))return '';
+ if(parts.length===1&&parts[0]==='main')return 'chat/'+agent;
+ return 'chat/'+agent+'/'+parts.join('/');
+}
+function link(text,path){
+ const a=element('a',text);a.target='_blank';a.rel='noopener noreferrer';
+ const base=window.openclaw?.host?.controlUiBaseUrl;
+ if(!base)return null;
+ const u=new URL(base);
+ if(!['http:','https:'].includes(u.protocol))return null;
+ u.pathname=u.pathname.replace(/\/$/,'')+'/'+path;u.search='';u.hash='';a.href=u.href;return a;
+}
+const owner=c=>c.agentId||'未指定';
+function badge(c){return element('span',statusNames[c.status]||c.status,'badge'+(c.status==='blocked'?' warn':''))}
+function choose(c,b){
+ b.type='button';b.dataset.id=c.id;
+ b.setAttribute('aria-pressed',String(selected===c.id));
+ b.onclick=()=>{selected=c.id;showDetail(c);for(const n of $('stream').querySelectorAll('button'))n.setAttribute('aria-pressed',String(n.dataset.id===selected))};
+ return b;
+}
+function showDetail(c){
+ const box=$('detail');box.replaceChildren();
+ if(!c){box.append(element('p','选择任务查看详情。','muted'));return}
+ const list=element('dl');
+ for(const [k,v] of [['负责人',owner(c)],['任务 ID',c.id],['最近记录',c.events?.length||0]]){
+  list.append(element('dt',k),element('dd',v));
+ }
+ box.append(badge(c),element('h2',c.title),list);
+ if(demo){box.append(element('p','示例任务仅用于比较两种视图。实际操作从协作会话进入原对话。','muted'));return}
+ const row=element('div',null,'actions');
+ const path=sessionPath(c.sessionKey||c.execution?.sessionKey);
+ for(const [title,p] of [['进入原会话',path],['协作会话','workboard/'+team],['任务管理','workboard/'+board]]){
+  if(p){const a=link(title,p);if(a)row.append(a)}
+ }
+ box.append(row,element('p',path?'进入后请核对身份、任务和连接状态。':'没有可直接打开的普通会话，请从协作会话核对目标。','muted'));
+}
+function draw(){
+ const root=$('stream');root.replaceChildren();
+ $('time').setAttribute('aria-pressed',String(mode==='time'));$('flow').setAttribute('aria-pressed',String(mode==='flow'));
+ const visible=c=>!$('people').value||owner(c)===$('people').value;
+ const byId=new Map(cards.map(c=>[c.id,c]));
+ const node=c=>{const b=element('button',null,'node');b.append(badge(c),element('strong',c.title),element('small',owner(c)));return choose(c,b)};
+ const first=cards.find(visible);
+ if(!byId.has(selected)||!visible(byId.get(selected)))selected=first?.id||'';
+ if(mode==='time'){
+  const events=cards.filter(visible).flatMap(c=>(c.events||[]).map(e=>({c,e}))).sort((a,b)=>b.e.at-a.e.at);
+  $('legend').textContent='最近的任务事件 · 按本机时间排列 · 最多显示 80 条';
+  for(const {c,e} of events.slice(0,80)){
+   const b=element('button',null,'entry'),stamp=element('time'),data=element('span');
+   const d=new Date(e.at);stamp.append(d.toLocaleDateString('zh-CN',{month:'2-digit',day:'2-digit'}),element('br'),d.toTimeString().slice(0,8));
+   data.append(element('strong',c.title),element('small',[owner(c),verbs[e.kind]||e.kind,statusNames[e.toStatus]].filter(Boolean).join(' · ')));
+   b.append(stamp,element('span',null,'dot'),data);root.append(choose(c,b));
+  }
+ }else{
+  $('legend').textContent='前置任务 → 后续任务 · 仅使用看板中的依赖关系，连线不代表消息往来';
+  const edges=new Set(),connected=new Set();
+  for(const c of cards)for(const l of c.metadata?.links||[]){
+   if(!['child','parent'].includes(l.type)||!byId.has(l.targetCardId))continue;
+   const other=byId.get(l.targetCardId),[a,b]=l.type==='child'?[c,other]:[other,c];
+   const id=JSON.stringify([a.id,b.id]);if(edges.has(id)||(!visible(a)&&!visible(b)))continue;
+   edges.add(id);connected.add(a.id);connected.add(b.id);
+   const pair=element('div',null,'pair');pair.append(node(a),element('span','→','arrow'),node(b));root.append(pair);
+  }
+  const rest=cards.filter(c=>visible(c)&&!connected.has(c.id));
+  if(rest.length)root.append(element('small','看板内未关联的任务'));
+  for(const c of rest){const row=element('div',null,'pair');row.append(node(c));root.append(row)}
+ }
+ if(!root.children.length)root.append(element('p','当前没有匹配记录。','muted'));
+ showDetail(byId.get(selected));
+}
+function accept(rows){
+ cards=rows.filter(c=>c.metadata?.automation?.boardId===board&&!c.metadata?.archivedAt&&!c.archivedAt);
+ const choice=$('people').value, names=[...new Set(cards.map(owner))].sort();
+ $('people').replaceChildren(new Option('所有负责人',''),...names.map(n=>new Option(n,n)));
+ if(names.includes(choice))$('people').value=choice;
+ draw();
+}
+async function refresh(){
+ if(pending)return;
+ if(demo){$('source').textContent='离线示例';$('note').textContent='使用同一组示例任务比较时间线与依赖图，不连接网关。';$('refresh').hidden=true;accept(sample());return}
+ pending=true;$('refresh').disabled=true;$('source').textContent='正在读取';
+ try{
+  const data=await window.openclaw.data.read('workboard.cards.list',{boardId:board});
+  if(!Array.isArray(data?.cards))throw Error('schema');
+  accept(data.cards);$('source').textContent='Workboard · '+cards.length+' 项';$('source').className='badge';
+  $('note').textContent='上次读取 '+new Date().toLocaleTimeString('zh-CN')+' · 手动刷新 · 仅显示当前返回的任务和近期事件';
+ }catch{
+  accept([]);$('source').textContent='读取不可用';$('source').className='badge warn';
+  $('note').textContent='请检查网关连接和组件的看板只读授权。可继续使用原生工作看板。';
+ }finally{pending=false;$('refresh').disabled=false}
+}
+$('time').onclick=()=>{mode='time';draw()};$('flow').onclick=()=>{mode='flow';draw()};
+$('people').onchange=draw;$('refresh').onclick=refresh;
+if(document.readyState==='complete')refresh();else window.addEventListener('load',refresh,{once:true});
+</script>
+</html>

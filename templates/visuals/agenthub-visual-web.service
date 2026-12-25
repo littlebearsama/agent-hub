@@ -1,0 +1,10 @@
+[Unit]
+Description=AgentHub local demo switcher and mock Office
+[Service]
+WorkingDirectory=%h/.local/share/agenthub-visuals
+Environment=DEMO_DIR=%h/.local/share/agenthub-visuals
+Environment=XDG_DATA_HOME=%h/.local/share/agenthub-visuals/home/webdata
+Environment=XDG_CONFIG_HOME=%h/.local/share/agenthub-visuals/home/webconfig
+ExecStart=%h/.local/opt/agenthub/caddy-2.11.9 run --config Caddyfile
+Restart=on-failure
+UMask=0077

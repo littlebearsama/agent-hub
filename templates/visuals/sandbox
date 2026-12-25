@@ -1,0 +1,20 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+base="$PWD"
+args=(--die-with-parent --new-session --unshare-all --clearenv --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/sbin /sbin --symlink usr/lib /lib --symlink usr/lib64 /lib64 --ro-bind /etc/hosts /etc/hosts --ro-bind /etc/passwd /etc/passwd --ro-bind /etc/group /etc/group --proc /proc --dev /dev --tmpfs /tmp --dir /home/demo --ro-bind "$(readlink -f node)" /local/node --setenv PATH /local:/usr/bin:/bin --setenv HOME /home/demo --setenv LANG C.UTF-8 --setenv NEXT_TELEMETRY_DISABLED 1 --setenv NODE_ENV production --chdir /app)
+case "$1" in
+  office)
+    exec bwrap "${args[@]}" --bind "$base/office" /app --setenv VITE_MOCK true node node_modules/vite/bin/vite.js build ;;
+  build)
+    exec bwrap "${args[@]}" --bind "$base/claw3d" /app --ro-bind "$base/layout.tsx" /app/src/app/layout.tsx --ro-bind "$base/fonts/node_modules/@fontsource" /app/node_modules/@fontsource --ro-bind "$base/RetroOffice3D.tsx" /app/src/features/retro-office/RetroOffice3D.tsx --ro-bind "$base/AgentAvatarPreview3D.tsx" /app/src/features/agents/components/AgentAvatarPreview3D.tsx --ro-bind "$base/troika-three-text.esm.js" /app/node_modules/troika-three-text/dist/troika-three-text.esm.js --ro-bind "$base/OfficeScreen.tsx" /app/src/features/office/screens/OfficeScreen.tsx node node_modules/next/dist/bin/next build ;;
+  run)
+    mkdir -p state/claw3d
+    printf '%s\n' '{"gateway":{"adapterType":"demo","url":"ws://127.0.0.1:18789","token":"","profiles":{"demo":{"url":"ws://127.0.0.1:18789","token":""}}}}' >state/claw3d/settings.json
+    exec bwrap "${args[@]}" --ro-bind "$base/claw3d" /app --bind "$base/state" /state --bind "$base/run" /run --setenv OPENCLAW_STATE_DIR /state --setenv HOST 127.0.0.1 --setenv PORT 47502 --setenv UPSTREAM_ALLOWLIST localhost,127.0.0.1 --setenv DEMO_ADAPTER_PORT 18789 /bin/bash -ec '
+      node server/demo-gateway-adapter.js &
+      node server/index.js &
+      socat UNIX-LISTEN:/run/demo.sock,unlink-early,fork,mode=600 TCP:127.0.0.1:47502 &
+      wait -n; exit 1' ;;
+  *) exit 2 ;;
+esac

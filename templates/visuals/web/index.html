@@ -1,0 +1,15 @@
+<!DOCTYPE html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>AgentHub · 办公室演示</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#172c31;font:15px/1.6 system-ui,"Noto Sans CJK SC",sans-serif;background:#f4f6f4}main{max-width:1150px;margin:auto;padding:clamp(18px,4vw,52px)}
+header,section,footer{display:flex;align-items:center;justify-content:space-between;gap:12px}header{padding-bottom:22px;border-bottom:1px solid #d4dfdc}b{font-size:19px;letter-spacing:-.6px}header span{color:#186353;background:#e2f0e8;font-size:13px;border-radius:18px;padding:5px 12px}h1{font-size:clamp(27px,4vw,44px);letter-spacing:-1px;margin:38px 0 4px}p{color:#5b6c70;margin:0}article{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin:30px 0}
+a{border:1px solid #d4dfdc;border-radius:20px;overflow:hidden;color:inherit;text-decoration:none;background:white;display:flex;flex-direction:column;transition:border-color .2s,box-shadow .2s}a:hover,a:focus-visible{border-color:#197964;box-shadow:0 12px 26px #15363412}img{width:100%;aspect-ratio:1.6;object-fit:cover;display:block;background:#142439}section{padding:20px 22px 6px}h2{margin:0;letter-spacing:-.6px}i{font-style:normal;font-size:13px;color:#176455;font-weight:650}a p{padding:0 22px 24px;flex:1}footer{padding:0 22px 20px;color:#176455;font-weight:650}small{color:#536568}
+@media(max-width:740px){article{grid-template-columns:1fr}h1{margin-top:24px}h2{font-size:19px}}
+</style>
+<main><header><b>AgentHub</b><span>本机演示 · 模拟数据</span></header>
+<h1>选择办公室视图</h1><p>用同一个标签页切换风格。两套演示各自运行，角色和聊天记录互不共享。</p>
+<article>
+<a href="http://127.0.0.1:47501/"><img src="/office.png" alt="平面工位和事件时间轴"><section><h2>OpenClaw Office</h2><i>2D 平面</i></section><p>查看工位、协作连线和事件时间轴。打开约 20 秒后开始模拟跨 Agent 通信。</p><footer>进入 2D 办公室 <span>↗</span></footer></a>
+<a href="http://127.0.0.1:47502/office"><img src="/claw.png" alt="立体办公空间"><section><h2>Claw3D</h2><i>3D 空间</i></section><p>探索立体场景，观察模拟团队成员。首次进入需要加载模型，建议使用支持 WebGL 的桌面浏览器。</p><footer>进入 3D 办公室 <span>↗</span></footer></a>
+</article>
+<small>点击画面上的「模拟」返回此页。「测流畅度」会在当前浏览器采样 5 秒。演示未接入真实任务，请勿输入账号或密钥。</small></main></html>

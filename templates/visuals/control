@@ -1,0 +1,8 @@
+#!/bin/bash
+set -eu
+case "${1:-status}" in
+  start|restart|stop) systemctl --user "$1" agenthub-visual-claw.service agenthub-visual-web.service ;;
+  2d) systemctl --user start agenthub-visual-web.service; systemctl --user stop agenthub-visual-claw.service ;;
+  status) systemctl --user show -p Id -p ActiveState -p MemoryCurrent agenthub-visual-{web,claw}.service ;;
+  *) echo "Usage: $0 start|stop|restart|2d|status"; exit 2;;
+esac
