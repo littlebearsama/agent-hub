@@ -108,7 +108,7 @@ flowchart TD
 
 ## 协作边界与后续工作
 
-[下一阶段规划](docs/workbench-roadmap.md) 优先验证单项目只读数据源和 2D 原会话导航，再让 3D 复用同一数据源。
+[下一阶段规划](docs/workbench-roadmap.md) 先核对任务卡和原会话的关联，验证同一 Agent 的并行任务能分别进入正确对话，再接入协作记录与 3D 视图。
 
 已在同一主机验证对话回读、两种登录、网页审批和拒绝文件变更。多台物理节点的隔离执行、离线推送和并发审批仍待[验收](checks/acceptance.md)。[角色工作流](templates/WORKFLOW.md)描述实现、验证和只读审查的分工，尚未实现自动调度。
 
