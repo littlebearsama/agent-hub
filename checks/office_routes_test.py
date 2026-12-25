@@ -43,7 +43,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 conn.close()
 
         check('/', 200)
-        check('/', 303, 'https://'+host+'/login', domain='127.0.0.1')
+        check('/', 303, 'https://'+host+'/login/resume', domain='127.0.0.1')
+        check('/login/resume', 303, '/login')
+        check('/login/resume?rd=https://example.org', 303, '/login')
+        check('/login/resume', 303, '/login', '__Host-ah-route=local; ah_authelia=fixture')
+        check('/login/resume', 303, '/login', '__Host-ah-route=google; __Host-agenthub=fixture')
         check('/', 200, cookie='__Host-ah-route=local; ah_authelia=fixture')
         check('/', 200, cookie='__Host-agenthub=fixture')
         check('/login', 200, cookie='__Host-agenthub=fixture')

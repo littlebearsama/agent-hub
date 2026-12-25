@@ -31,7 +31,7 @@ description: 在 Linux x86_64 主机搭建、修改、迁移或排查 AgentHub�
 - 私网按 `docs/decisions/0005-tailscale-serve.md` 检查独立节点、证书、网络授权和回环网关。
 - 公网先确认发布范围，按 `docs/decisions/0006-tailscale-funnel.md` 和 `0007-google-sso.md` 配置所有者自己的 Funnel 和 Google Web 客户端。仅在明确指定时开启单邮箱会话管理员。不要在新设备的永久权限列表中加入管理员权限。
 - 双登录按 `docs/decisions/0008-login-portal.md` 切换到 Caddy。只允许一个服务占用公网 443。运行 `python3 checks/google_sso.py --portal`，仅在已授权该邮箱的会话管理员权限时追加 `--session-admin`。分别验证登录回跳、聊天和身份。遇到设备令牌提示先重新从对应入口登录并检查网关原因，保留配对和认证检查。
-- 调整登录导航后运行 `python3 checks/office_routes_test.py` 和 `python3 checks/portal_browser_test.py`。公网首页、`/login` 和 Ubuntu 快捷入口均须保留登录选择，带旧 Cookie 也要测试。Authelia 密码及动态码页必须能返回选择页，Google 新标签页保留原入口。本机地址仅作快捷入口。升级 Authelia 先核对入口模块版本。参见 [升级与回滚](../../docs/decisions/0008-login-portal.md)。
+- 调整登录导航后运行 `python3 checks/office_routes_test.py` 和 `python3 checks/portal_browser_test.py`。公网首页和 `/login` 始终保留登录选择。点击 Ubuntu 本机快捷入口时，有效会话直接进入工作台，匿名、过期和未完成双因素时回选择页。须测试真实点击和跨站跳转。Authelia 密码及动态码页必须能返回选择页，Google 新标签页保留原入口。本机地址仅作快捷入口。升级 Authelia 先核对入口模块版本。参见 [升级与回滚](../../docs/decisions/0008-login-portal.md)。
 - 任何迁移都遵循 `docs/decisions/0002-dual-repository.md`。个人知识只在独立工作区维护，按 `docs/workspace.md` 加载经批准的内容。不要上传父目录或复制另一位所有者的主目录。
 
 ## 每次改动后自测

@@ -33,7 +33,7 @@ http://:47444 {
 	@blocked path /authelia/api/authz/* /authelia/api/verify /authelia/api/verify/*
 	route {
 		# Keep authentication and WebSockets on the configured HTTPS origin.
-		redir @shortcut https://{$HUB_HOST}/login 303
+		redir @shortcut https://{$HUB_HOST}/login/resume 303
 		respond @foreign 421
 		header {
 			Referrer-Policy "no-referrer"
@@ -52,6 +52,50 @@ http://:47444 {
 		request_header -X-Real-IP
 		request_header -Forwarded
 		request_header -Authorization
+		# The loopback shortcut has no credentials. Validate on the HTTPS origin.
+		@resume {
+			path /login/resume
+			method GET HEAD
+			not header Upgrade websocket
+		}
+		handle @resume {
+			route {
+				header Cache-Control "no-store"
+				# Never switch to a different identity when the selected session expired.
+				@resumeLocal expression `{cookie.__Host-ah-route} == "local" || ({cookie.__Host-ah-route} == "" && {cookie.__Host-agenthub} == "" && {cookie.ah_authelia} != "")`
+				reverse_proxy @resumeLocal 127.0.0.1:47445 {
+					method GET
+					rewrite /api/authz/forward-auth
+					header_up X-Forwarded-Method GET
+					header_up X-Forwarded-Uri /login/resume
+					import proxy_headers
+					@approved {
+						status 200
+						header Remote-User agenthub
+					}
+					handle_response @approved {
+						header Set-Cookie "__Host-ah-route=local; Path=/; HttpOnly; Secure; SameSite=Lax"
+						redir * /chat/main 303
+					}
+					handle_response {
+						redir * /login 303
+					}
+				}
+				reverse_proxy @google 127.0.0.1:47443 {
+					method GET
+					rewrite /oauth2/auth
+					import proxy_headers
+					@accepted status 202
+					handle_response @accepted {
+						redir * /chat/main 303
+					}
+					handle_response {
+						redir * /login 303
+					}
+				}
+				redir * /login 303
+			}
+		}
 		handle @home {
 			header Cache-Control "no-store"
 			header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"

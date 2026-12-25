@@ -12,8 +12,8 @@ def google_start(target):
 
 
 def office_routes(template):
-    if template.count(CHAT) != 1 or template.count(google_start(CHAT)) != 1:
+    if template.count(CHAT) != 3 or template.count(google_start(CHAT)) != 1:
         raise ValueError('Unexpected Caddy routing template')
-    # Only explicit provider selection advances to the protected Office.
+    # Keep validated shortcut and explicit sign-in targets in sync.
     return (template.replace(CHAT, OFFICE).replace(google_start(CHAT), google_start(OFFICE))
             .replace('original chat URL', 'original office URL'))

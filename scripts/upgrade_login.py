@@ -20,6 +20,14 @@ PREVIOUS = {
 }
 
 
+CHOOSER = {
+    'Caddyfile':'07c740a04d8dcd42ec77a8557bcac0036f55d9efec95d6ead51de7e0a41dd8e0',
+    'www/index.html':'6ded067f9706c57b4583410d1c62884d003e7e5ebd92779c71b7ff5825682ee9',
+    'www/login-nav.css':'8154e2b9fac95299a73900522fa9f55220797b59489cd31e12ecd61f6a70e928',
+    'www/login-nav.js':'c77b3636f5d99519fe20912a572d5c4d87b4b00ef26ffa97f04c315938e974e6',
+}
+
+
 def read():
     require(not PORTAL.is_symlink() and not (PORTAL/'www').is_symlink(), 'Review portal directory')
     out = {}
@@ -31,7 +39,7 @@ def read():
 
 
 def original(data):
-    return {n:hashlib.sha256(v).hexdigest() for n,v in data.items() if v is not None} == PREVIOUS
+    return {n:hashlib.sha256(v).hexdigest() for n,v in data.items() if v is not None} in (PREVIOUS, CHOOSER)
 
 
 def proposed():
@@ -68,7 +76,8 @@ def upgrade(apply, rollback):
     if rollback:
         require(rollback.resolve().parent == BACKUPS.resolve() and rollback.name.startswith('login-')
                 and current == changes, 'Check for later edits before rollback')
-        changes = {n:(rollback/Path(n).name).read_bytes() if n in PREVIOUS else None for n in FILES}
+        changes = {n:(rollback/Path(n).name).read_bytes() if (rollback/Path(n).name).is_file() else None
+                   for n in FILES}
         require(original(changes), 'Unexpected backup')
     else:
         if current == changes:
@@ -85,8 +94,9 @@ def upgrade(apply, rollback):
         return
     if not rollback:
         folder = Path(tempfile.mkdtemp(dir=BACKUPS,prefix='login-'))
-        for name in PREVIOUS:
-            (folder/Path(name).name).write_bytes(current[name])
+        for name, content in current.items():
+            if content is not None:
+                (folder/Path(name).name).write_bytes(content)
         print('Rollback directory',folder,flush=True)
     require(read()==current, 'Portal changed during validation')
     try:

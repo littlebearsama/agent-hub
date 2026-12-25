@@ -2,6 +2,8 @@
 from contextlib import ExitStack
 import base64
 import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 import os
 from pathlib import Path
 import re
@@ -40,12 +42,31 @@ def launch(stack, folder, address, command):
     raise TimeoutError('Test service did not start')
 
 
+class TestGoogle(BaseHTTPRequestHandler):
+    """Test the proxy contract locally without sending a request to Google."""
+    def do_GET(self):
+        if self.path == '/oauth2/auth':
+            self.send_response(202 if '__Host-agenthub=test-valid' in self.headers.get('Cookie', '') else 401)
+            self.end_headers()
+        else:
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain')
+            self.end_headers()
+            self.wfile.write(b'TEST_GOOGLE_OFFICE')
+
+    def log_message(self, *args):
+        pass
+
+
 def test():
     os.umask(0o077)
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         folder = Path(tmp)
         portal = runpy.run_path(str(ROOT/'scripts/prepare-portal.py'))
         portal['prepare'](folder, HOST)
+        google = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), TestGoogle))
+        Thread(target=google.serve_forever, daemon=True).start()
+        stack.callback(google.shutdown)
         auth, web = port(), port()
         config = folder/'configuration.yml'
         config.write_text(config.read_text().replace(':47445/', f':{auth}/'))
@@ -58,7 +79,7 @@ def test():
                         '-keyout','tmp.key','-out','tmp.crt'],cwd=folder, stderr=subprocess.DEVNULL,check=True)
         path = folder/'Caddyfile'
         routes = office_routes(path.read_text()).replace('http://:47444 {',f'https://:{web} {{\n\ttls tmp.crt tmp.key')
-        routes = routes.replace('127.0.0.1:47445', f'127.0.0.1:{auth}').replace('127.0.0.1:47443','127.0.0.1:1')
+        routes = routes.replace('127.0.0.1:47445', f'127.0.0.1:{auth}').replace('127.0.0.1:47443', f'127.0.0.1:{google.server_port}')
         routes = re.sub(r'reverse_proxy @verified [^{]+\{.*?\n\s*\}', 'respond @verified "TEST_OFFICE" 200', routes, flags=re.S)
         assert '47357' not in routes
         path.write_text(routes)

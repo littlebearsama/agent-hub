@@ -40,8 +40,8 @@ def check_portal(host):
     try:
         conn.request('GET', '/')
         resp = conn.getresponse()
-        require(resp.status == 303 and resp.getheader('Location') == f'https://{host}/login',
-                'Local shortcut must redirect to the HTTPS login chooser')
+        require(resp.status == 303 and resp.getheader('Location') == f'https://{host}/login/resume',
+                'Local shortcut must redirect to HTTPS session validation')
     finally:
         conn.close()
 
@@ -122,7 +122,7 @@ def main():
             check_local_return(host, landing='/chat/main/agenthub-check')
         units.extend(['agenthub-caddy', 'agenthub-authelia', 'agenthub-portal-funnel'])
         bookmarks = ('/authelia', '/authelia/', '/authelia/2fa/one-time-password')
-        routes_to_check += ['/login', '/login/local', '/login/google', *bookmarks,
+        routes_to_check += ['/login/resume', '/login', '/login/local', '/login/google', *bookmarks,
                             '/authelia?' + return_query, '/authelia/?' + return_query, '/chat/main']
     else:
         units.append('agenthub-google-funnel')
@@ -155,7 +155,7 @@ def main():
                         'Adding a slash must preserve the complete Authelia return query')
             elif path.startswith('/authelia/?'):
                 require(resp.status == 200 and b'./static/js/index.CH9gMMud.js' in body, 'Missing Authelia portal')
-            elif path in (CHAT, OFFICE):
+            elif path in (CHAT, OFFICE, '/login/resume'):
                 require(resp.status == 303 and resp.getheader('Location') == '/login',
                         'Expected sign-in before chat')
             elif path == '/':
