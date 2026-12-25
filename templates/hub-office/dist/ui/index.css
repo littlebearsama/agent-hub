@@ -39,3 +39,8 @@
 .hub-office .ho-models details{border-bottom:1px solid var(--line);padding:12px 0}
 .hub-office .ho-models summary{cursor:pointer;font-weight:600}
 .hub-office .ho-models details .ho-info{padding:8px 12px 0;overflow-wrap:anywhere}
+
+.hub-office .ho-worker{display:flex;align-items:center;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.hub-office .ho-worker button{font-size:13px;padding:7px 12px}
+.hub-office .ho-worker button:disabled{cursor:default}
+.hub-office .ho-explain{margin:0;font-size:14px;line-height:1.65}

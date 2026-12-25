@@ -113,6 +113,16 @@ try {
   const refA=lookup(one.id).sessionRef, refB=lookup(two.id).sessionRef;
   const resolve=(taskId,ref)=>reader.call('hub-office.resolve',{taskId,ref});
   assert(refA && refB && refA!==refB);
+  const setWorker=(c,ref,backend)=>c.call('hub-office.worker',{ref,backend});
+  assert.equal(shot.sessions.find(s=>s.ref===refB).backend,'codex');
+  for(const c of [reader,writer,guest]) assert(!(await setWorker(c,refB,'cursor')).ok);
+  assert(!(await setWorker(owner,refA,'cursor')).ok);
+  assert(!(await setWorker(owner,refB,'shell')).ok);
+  assert((await setWorker(owner,refB,'cursor')).ok);
+  assert.equal((await getShot()).sessions.find(s=>s.ref===refB).backend,'cursor');
+  assert((await setWorker(owner,refB,'codex')).ok);
+  console.log('Only admins select an explicit worker, with no execution');
+
   assert.deepEqual((await resolve(one.id,refA)).payload,{agentId:'main',sessionKey:'agent:main:agenthub-check'});
   assert.deepEqual((await resolve(two.id,refB)).payload,{agentId:'main',sessionKey:'agent:main:parallel'});
   assert(!(await resolve(one.id,refB)).ok);

@@ -78,6 +78,7 @@
         "config": {
           "cards": "alpha",
           "team": "team",
+          "workers": ["agent:main:parallel"],
           "sessions": [
             "agent:main:agenthub-check",
             "agent:main:parallel"

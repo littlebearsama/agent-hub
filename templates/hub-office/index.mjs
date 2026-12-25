@@ -33,6 +33,20 @@ export default {
     const config = api.pluginConfig;
     // One project for the existing private owner Gateway. No client-selected board or identity.
     const allowed = new Set(config?.sessions);
+    const workers = new Set(config?.workers);
+    // One project on a single-owner gateway. This selection cannot launch a job.
+    function backend(auth, row, value){
+      if(!workers.has(row.key)) return {};
+      auth.assertCurrent();
+      const db=new DatabaseSync(join(resolveStateDir(),'hub-office.sqlite'));
+      try{
+        db.exec('create table if not exists workers (ref text primary key, backend text not null)');
+        const ref=reference(row);
+        if(value) db.prepare('insert or replace into workers values (?, ?)').run(ref,value);
+        const saved=db.prepare('select backend from workers where ref=?').get(ref);
+        return {backend:saved?.backend==='cursor'?'cursor':'codex',canSelect:auth.scopes.includes('operator.admin')};
+      }finally{db.close()}
+    }
     function preferences(auth, view) {
       auth.assertCurrent();
       const db = new DatabaseSync(join(resolveStateDir(),'hub-office.sqlite'));
@@ -78,9 +92,16 @@ export default {
         version:1, view:preferences(auth),
         tasks, models:models({tasks,sessions}),
         sessions:sessions.map(s=>({ref:reference(s),agent:s.agentId,label:s.label || s.agentId,
-          run:s.run,lastActivityAt:s.lastActivityAt})),
+          run:s.run,lastActivityAt:s.lastActivityAt,...backend(auth,s)})),
       };
     });
+    method('worker','operator.admin',p=>Object.keys(p).length===2 &&
+      /^[a-f0-9]{64}$/.test(p.ref) && ['codex','cursor'].includes(p.backend),
+      async (auth,p)=>{
+        const row=(await visible(auth)).find(s=>reference(s)===p.ref);
+        if(!row || !workers.has(row.key) || !auth.scopes.includes('operator.admin')) throw Error('Unavailable');
+        return backend(auth,row,p.backend);
+      });
     method('remember','operator.write',p=>Object.keys(p).length===1 && views.has(p.view),
       async (auth,p)=>{
         if(p.view==='models' && !models(await project(auth))) throw Error('Unavailable');

@@ -42,7 +42,7 @@ def restore(folder):
     activate()
 
 
-def upgrade(keys, apply):
+def upgrade(keys, apply, workers=()):
     old = CONFIG.read_bytes()
     cfg = json.loads(old)
     entry = cfg['plugins']['entries']['hub-office']
@@ -54,6 +54,9 @@ def upgrade(keys, apply):
             'Expected a single-owner dual-login gateway')
     project = entry['config']
     require((project['team'], project['cards']) == (TEAM, TASKS), 'Unexpected project')
+    if workers:
+        require(set(workers) <= set(keys), 'Bind each worker explicitly')
+        project['workers'] = sorted(set(workers))
     available = rpc('workboard.sessionsBoard.read', {'boardId': TEAM})['sessions']
     require(set(keys) <= {s['key'] for s in available if not s.get('archived')},
             'Session is not currently visible')
@@ -96,8 +99,9 @@ if __name__ == '__main__':
     mode.add_argument('--apply', action='store_true')
     mode.add_argument('--rollback',type=Path)
     parser.add_argument('--session',action='append',default=[])
+    parser.add_argument('--worker',action='append',default=[])
     args=parser.parse_args()
     if args.rollback:
         restore(args.rollback)
     else:
-        upgrade(args.session,args.apply)
+        upgrade(args.session,args.apply,args.worker)

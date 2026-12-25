@@ -11,6 +11,7 @@
     "properties":{
       "cards":{"type":"string","minLength":1},
       "team":{"type":"string","minLength":1},
+      "workers":{"type":"array","uniqueItems":true,"items":{"type":"string","pattern":"^agent:[a-zA-Z0-9_-]+:.+$"}},
       "sessions":{"type":"array","items":{"type":"string","pattern":"^agent:[a-zA-Z0-9_-]+:.+$"}}
     },
     "required":["cards","team","sessions"]

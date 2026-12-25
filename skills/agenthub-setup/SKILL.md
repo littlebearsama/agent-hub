@@ -15,6 +15,7 @@ description: 在 Linux x86_64 主机搭建、修改、迁移或排查 AgentHub�
 4. 本机虚拟办公室按 `docs/visuals.md` 单独安装和验收。先用 `bash scripts/install-visuals.sh --check` 核对已有部署。仅在明确要搭建演示并且目标为空时用 `--apply`。用临时浏览器验证两个方向的切换、三名 3D 模拟角色和回到选择页。模拟器连接成功不能证明已连接生产会话。
 5. [只读工作台](../../docs/office.md)只在用户选择的单所有者双登录实例安装，先检查现有 Workboard 和显式会话绑定。用 `bash checks/adapter-probe/run.sh --browser` 验证网关重启、跨登录偏好、移动视口与原会话。出现设备令牌提示时对照网关错误码，在隔离环境分别用 `OFFICE_RETRY_TEST=baseline` 和 `OFFICE_RETRY_TEST=patched` 运行同一命令，验证同浏览器 Google → Authelia → Google 的自动恢复。保留私有回滚目录。升级前撤销固定版本的自定义 UI 并重新验证原生支持。
 6. P2.1 先读 [任务关联和只读模型视图](../../docs/office.md)。同一 Agent 多个会话要按原生关联逐个核实，拒绝按标题猜测。运行 `node --test checks/adapter-probe/links.test.mjs`、`python3 checks/models_test.py` 和隔离浏览器回归。服务器只读采集走主机私有配置，不在浏览器保存 SSH 信息。新任务只建待分析卡片，不附带模型消息。升级已有工作台使用 `scripts/upgrade_office.py`，保留回滚目录。
+7. P2.2 使用 [模型开发团队](../../docs/model-team.md)。核对当前版本的 agents.entries、ownership、目标发送限制和原生工具。审查私有角色表，从业务 Git 指定提交导出 Skill，逐个检查实际加载与原会话。先运行 `python3 checks/team_test.py`。确认新角色默认只读，专家需人工授权。核对训练服务器转换和 Ubuntu 连板分工，不恢复旧常驻 Worker。验证非管理员不能切换后端、管理员选择后不自动执行、刷新保留、错配拒绝。真实联测须有授权，检查双方会话和实际后端，分开说明订阅及 Cursor 用量。保留每次回滚目录。
 
 ## 本机搭建
 

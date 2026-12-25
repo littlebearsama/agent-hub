@@ -62,6 +62,29 @@ function mount(container,{host,signal}){
       element('strong','',row.label));
     info.append(who,button('进入会话',()=>openSession(row)));
     block.append(info);
+    if(row.backend && !desk){
+      const choices=element('div','ho-worker');
+      choices.append(element('small','','任务 Worker'));
+      for(const [id,label] of [['codex','Codex · 本机'],['cursor','Cursor · 训练服务器']]){
+        const pick=button(label,async ()=>{
+          const start=epoch;
+          for(const b of choices.querySelectorAll('button')) b.disabled=true;
+          try{
+            const result=await host.request('hub-office.worker',{ref:row.ref,backend:id});
+            if(disposed || start!==epoch) return;
+            const current=data?.sessions.find(s=>s.ref===row.ref);
+            if(current) current.backend=result.backend;
+            notice.textContent='已保存 Worker 选择，尚未执行任务';
+          }catch{
+            notice.textContent='未能保存，请核对管理员权限并刷新';
+          }finally{if(!disposed && start===epoch) draw()}
+        });
+        pick.setAttribute('aria-pressed',String(id===row.backend));
+        pick.disabled=!row.canSelect || row.backend===id;
+        choices.append(pick);
+      }
+      block.append(choices);
+    }
     for(const task of data.tasks.filter(t=>t.sessionRef===row.ref)){
       block.append(element('div','ho-related',(statuses[task.status]||task.status)+' · '+task.title));
     }
@@ -173,6 +196,9 @@ function mount(container,{host,signal}){
     }
     main.dataset.view=view;
     if(view==='models'){ main.append(modelView()); return }
+    if(view==='sessions' && data.sessions.some(s=>s.backend)){
+      main.append(element('p','ho-explain','团队会话使用 Codex。管理员可选择各角色的任务 Worker。选择后须在主机确认才会运行，Cursor 用量单独计算。'));
+    }
     if(view!=='tasks'){
       const list=element('section','ho-list');
       list.append(element('h2','','会话  ·  '+data.sessions.length));

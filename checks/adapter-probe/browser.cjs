@@ -95,6 +95,15 @@ async function main() {
         await root.getByText('已保存为首页').waitFor();
       }
     };
+    await tab('协作会话');
+    const worker=name=>root.getByRole('button',{name,exact:true});
+    await worker('Cursor · 训练服务器').click();
+    await root.getByText('已保存 Worker 选择，尚未执行任务').waitFor();
+    await page.reload();
+    await root.locator('.ho-worker button[aria-pressed=true]').waitFor();
+    assert.equal(await worker('Cursor · 训练服务器').getAttribute('aria-pressed'),'true');
+    await worker('Codex · 本机').click();
+    await root.getByText('已保存 Worker 选择，尚未执行任务').waitFor();
     await tab('2D 办公室');
     assert.equal(await task('Hidden target').locator('button').count(),0);
     assert.equal(await task('Fixture alpha').locator('button').count(),0);
