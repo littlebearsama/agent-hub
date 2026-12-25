@@ -33,7 +33,7 @@ http://:47444 {
 	@blocked path /authelia/api/authz/* /authelia/api/verify /authelia/api/verify/*
 	route {
 		# Keep authentication and WebSockets on the configured HTTPS origin.
-		redir @shortcut https://{$HUB_HOST}/chat/main 303
+		redir @shortcut https://{$HUB_HOST}/login 303
 		respond @foreign 421
 		header {
 			Referrer-Policy "no-referrer"
@@ -85,6 +85,23 @@ http://:47444 {
 		}
 		redir @missingReturn /login/local 303
 		redir /authelia /authelia/?{query} 303
+		# Authelia 4.39.28. Only decorate its public entry module, never auth APIs.
+		@portalEntry {
+			method GET HEAD
+			path /authelia/static/js/index.CH9gMMud.js
+			not query native=1
+		}
+		handle @portalEntry {
+			header Cache-Control "no-store"
+			root * {$HUB_WEB}
+			rewrite * /login-nav.js
+			file_server
+		}
+		handle /login-nav.css {
+			header Cache-Control "no-store"
+			root * {$HUB_WEB}
+			file_server
+		}
 		handle /authelia/* {
 			reverse_proxy 127.0.0.1:47445 {
 				import proxy_headers

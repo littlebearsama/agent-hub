@@ -12,17 +12,8 @@ def google_start(target):
 
 
 def office_routes(template):
-    if template.count(CHAT) != 2 or template.count(google_start(CHAT)) != 1:
+    if template.count(CHAT) != 1 or template.count(google_start(CHAT)) != 1:
         raise ValueError('Unexpected Caddy routing template')
-    # Only a routing hint. The destination still goes through the full login proxy.
-    resume = '''		@resume {
-			path /
-			method GET HEAD
-			not header Upgrade websocket
-			expression `({cookie.__Host-ah-route} == "local" && {cookie.ah_authelia} != "") || ({cookie.__Host-ah-route} != "local" && {cookie.__Host-agenthub} != "")`
-		}
-		redir @resume ''' + OFFICE + ''' 303
-'''
+    # Only explicit provider selection advances to the protected Office.
     return (template.replace(CHAT, OFFICE).replace(google_start(CHAT), google_start(OFFICE))
-            .replace('original chat URL', 'original office URL')
-            .replace('\t\thandle @home {', resume + '\t\thandle @home {'))
+            .replace('original chat URL', 'original office URL'))

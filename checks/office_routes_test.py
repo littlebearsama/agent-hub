@@ -19,6 +19,7 @@ with tempfile.TemporaryDirectory() as tmp:
     with socket.socket() as sock:
         sock.bind(('127.0.0.1', 0))
         port = sock.getsockname()[1]
+    env['HUB_WEB'] = str(template.parent)
     path = Path(tmp) / 'Caddyfile'
     path.write_text(office_routes(template.read_text()).replace(':47444', ':'+str(port)))
     proc = subprocess.Popen([binary, 'run', '--config', path], cwd=tmp,
@@ -42,17 +43,21 @@ with tempfile.TemporaryDirectory() as tmp:
                 conn.close()
 
         check('/', 200)
-        check('/', 303, 'https://'+host+OFFICE, domain='127.0.0.1')
-        check('/', 303, OFFICE, '__Host-ah-route=local; ah_authelia=fixture')
-        check('/', 303, OFFICE, '__Host-agenthub=fixture')
+        check('/', 303, 'https://'+host+'/login', domain='127.0.0.1')
+        check('/', 200, cookie='__Host-ah-route=local; ah_authelia=fixture')
+        check('/', 200, cookie='__Host-agenthub=fixture')
         check('/login', 200, cookie='__Host-agenthub=fixture')
+        check('/login/', 200, cookie='__Host-ah-route=local; ah_authelia=fixture')
+        check('/login-nav.css', 200)
+        check('/authelia/static/js/index.CH9gMMud.js', 200)
+        check('/authelia/static/js/index.CH9gMMud.js?native=1', 200)
         check('/login/local', 303, OFFICE)
         check('/login/google', 303, google_start(OFFICE))
         check(OFFICE, 303, '/login')
         check('/chat/main', 303, '/login')
         check_local_return(host, port, OFFICE)
         check_local_return(host, port, '/chat/main/agenthub-check')
-        print('Office login targets, shortcut, resume, anonymous denial and Authelia return OK')
+        print('Office login targets, shortcut, chooser with cookies, anonymous denial and Authelia return OK')
     finally:
         proc.terminate()
         proc.wait(timeout=5)

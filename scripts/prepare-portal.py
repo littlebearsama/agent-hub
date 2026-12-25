@@ -61,7 +61,8 @@ def prepare(base, host):
     if not (base / 'enroll.png').is_file():
         raise SystemExit('Could not create private TOTP enrollment image')
     (base / 'www').mkdir()
-    shutil.copyfile(PORTAL / 'index.html', base / 'www/index.html')
+    for name in ('index.html', 'login-nav.js', 'login-nav.css'):
+        shutil.copyfile(PORTAL / name, base / 'www' / name)
     shutil.copyfile(PORTAL / 'Caddyfile', base / 'Caddyfile')
     env = dict(HUB_HOST=host, HUB_WEB=str(DEST / 'www'))
     (base / 'portal.env').write_text(''.join(f'{k}={v}\n' for k, v in env.items()))

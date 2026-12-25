@@ -1,0 +1,38 @@
+#agenthub-login-nav {
+  position: fixed;
+  z-index: 1100;
+  inset: max(12px, env(safe-area-inset-top)) 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: auto;
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  padding: 5px;
+  border: 1px solid #dbe3ef;
+  border-radius: 14px;
+  background: white;
+  box-shadow: 0 4px 16px #1834610c;
+  font: 500 14px/1.4 system-ui,sans-serif;
+}
+#agenthub-login-nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: 9px;
+  color: #264573;
+  text-decoration: none;
+}
+#agenthub-login-nav a:first-child { color: #194dbe; font-weight: 650 }
+#agenthub-login-nav a[aria-current] { background: #e8f0ff; color: #1749b6 }
+#agenthub-login-nav a:is(:focus-visible,:hover) { background: #f0f4fa; text-decoration: underline }
+@media (max-width: 510px) {
+  #agenthub-login-nav { font-size: 12px; gap: 1px }
+  #agenthub-login-nav a { padding: 0 6px }
+}
+@media (max-height: 820px), (max-width: 365px) {
+  #agenthub-login-nav { position: relative; inset: auto; margin: 8px auto }
+}

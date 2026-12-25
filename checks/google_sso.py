@@ -33,14 +33,15 @@ def check_portal(host):
     require(target == 'https://' + host + landing, 'Wrong Authelia landing')
     expected = office_routes(template) if landing == OFFICE else template
     require((folder / 'Caddyfile').read_text() == expected
-            and (folder / 'www/index.html').read_bytes() == (source / 'index.html').read_bytes(),
+            and all((folder / 'www' / name).read_bytes() == (source / name).read_bytes()
+                    for name in ('index.html', 'login-nav.js', 'login-nav.css')),
             'Installed Caddy configuration or homepage differs from template')
     conn = http.client.HTTPConnection('127.0.0.1', 47444, timeout=5)
     try:
         conn.request('GET', '/')
         resp = conn.getresponse()
-        require(resp.status == 303 and resp.getheader('Location') == f'https://{host}{landing}',
-                'Local shortcut must redirect to the protected HTTPS landing')
+        require(resp.status == 303 and resp.getheader('Location') == f'https://{host}/login',
+                'Local shortcut must redirect to the HTTPS login chooser')
     finally:
         conn.close()
 
@@ -121,7 +122,7 @@ def main():
             check_local_return(host, landing='/chat/main/agenthub-check')
         units.extend(['agenthub-caddy', 'agenthub-authelia', 'agenthub-portal-funnel'])
         bookmarks = ('/authelia', '/authelia/', '/authelia/2fa/one-time-password')
-        routes_to_check += ['/login/local', '/login/google', *bookmarks,
+        routes_to_check += ['/login', '/login/local', '/login/google', *bookmarks,
                             '/authelia?' + return_query, '/authelia/?' + return_query, '/chat/main']
     else:
         units.append('agenthub-google-funnel')
@@ -133,7 +134,7 @@ def main():
             conn.request('GET', path, headers={'Accept': 'text/html'})
             resp = conn.getresponse()
             body = resp.read()
-            if path == '/' and args.portal:
+            if path in ('/', '/login') and args.portal:
                 require(resp.status == 200 and b'href="/login/local"' in body
                         and b'href="/login/google"' in body and b'data-openclaw-control-ui' not in body,
                         'Expected both sign-in options')
@@ -153,7 +154,7 @@ def main():
                 require(resp.status == 303 and resp.getheader('Location') == '/authelia/?' + return_query,
                         'Adding a slash must preserve the complete Authelia return query')
             elif path.startswith('/authelia/?'):
-                require(resp.status == 200 and b'authelia' in body.lower(), 'Missing Authelia portal')
+                require(resp.status == 200 and b'./static/js/index.CH9gMMud.js' in body, 'Missing Authelia portal')
             elif path in (CHAT, OFFICE):
                 require(resp.status == 303 and resp.getheader('Location') == '/login',
                         'Expected sign-in before chat')
